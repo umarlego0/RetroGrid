@@ -1,0 +1,1748 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Image to ASCII</title>
+<style>
+  :root {
+    --bg: #e8ebed;
+    --panel: #f6f7f8;
+    --ink: #181b1e;
+    --muted: #5d676f;
+    --line: #c5ccd1;
+    --accent: #2c5f8e;
+    --accent-ink: #ffffff;
+    --focus: #e08a00;
+    --radius: 6px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body {
+    background: var(--bg);
+    color: var(--ink);
+    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    min-height: 100vh;
+  }
+  header { padding: 22px 24px 6px; }
+  h1 {
+    margin: 0;
+    font: 600 28px/1.1 Georgia, "Iowan Old Style", "Palatino Linotype", serif;
+    letter-spacing: -0.01em;
+  }
+  header p { margin: 6px 0 0; color: var(--muted); max-width: 60ch; }
+
+  main {
+    display: grid;
+    grid-template-columns: 320px minmax(0, 1fr);
+    gap: 18px;
+    padding: 16px 24px 28px;
+    align-items: start;
+  }
+  @media (max-width: 860px) {
+    main { grid-template-columns: 1fr; padding: 12px 14px 24px; }
+    header { padding: 18px 14px 4px; }
+  }
+
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 14px;
+  }
+  .controls { display: flex; flex-direction: column; gap: 16px; }
+
+  /* Dropzone */
+  .dropzone {
+    display: flex; gap: 12px; align-items: center;
+    padding: 12px;
+    border: 2px dashed var(--line);
+    border-radius: var(--radius);
+    background: #fff;
+    cursor: pointer;
+    transition: border-color .15s, background-color .15s;
+  }
+  .dropzone:hover { border-color: var(--accent); }
+  .dropzone.over { border-color: var(--accent); background: #e6eff7; border-style: solid; }
+  .dropzone img {
+    width: 72px; height: 72px; object-fit: cover;
+    border-radius: 4px; background: #ddd; flex: none;
+  }
+  .dz-text strong { display: block; font-weight: 600; }
+  .dz-text span { color: var(--muted); font-size: 13px; word-break: break-all; }
+  .error { color: #a3261c; font-size: 13px; margin: 6px 0 0; min-height: 1em; }
+
+  /* Fields */
+  .field label, .field .label { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 4px; }
+  .field output { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
+  select {
+    width: 100%; padding: 8px 10px; font: inherit; color: inherit;
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  [hidden] { display: none !important; }
+  input[type=text] {
+    width: 100%; margin-top: 8px; padding: 8px 10px;
+    font: 15px/1.3 "Courier New", Consolas, "Liberation Mono", monospace; color: inherit;
+    background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
+  }
+  .check { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
+  .check input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
+  .field label.check, .mediabar label.check, .playback label.check { justify-content: flex-start; margin-bottom: 0; }
+  .check.small { font-weight: 500; font-size: 13px; }
+  .check.small input { width: 15px; height: 15px; }
+  button.small { padding: 6px 10px; font-size: 13px; }
+  button:disabled { opacity: .5; cursor: default; }
+  input:disabled { opacity: .5; }
+  .mediabar, .playback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
+  .playback input[type=range] { flex: 1; width: auto; min-width: 90px; }
+  #mediaHost { position: fixed; right: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0.01; pointer-events: none; }
+  .hint { color: var(--muted); font-size: 13px; margin: 3px 0 0; }
+
+  button {
+    font: inherit; font-weight: 600; cursor: pointer;
+    padding: 9px 14px; border-radius: var(--radius);
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+  }
+  button:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  button.primary:hover { filter: brightness(1.1); }
+  button.link {
+    border: 0; background: none; padding: 0; color: var(--accent);
+    text-decoration: underline; font-weight: 500; font-size: 13px;
+  }
+  :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+
+  /* Output */
+  .result { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
+  .toolbar .grow { flex: 1; min-width: 160px; color: var(--muted); font-size: 13px; }
+  .zoom { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
+  .zoom label { display: flex; align-items: center; gap: 8px; }
+  .zoom input[type=range] { width: 110px; }
+
+  /* Draw tools */
+  .tools { padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
+  .tools .tlabel { font-size: 13px; font-weight: 600; color: var(--muted); }
+  .tools label.mini { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
+  .tools input[type=text] { width: 3.4em; margin-top: 0; padding: 5px 6px; text-align: center; }
+  .tools select { width: auto; padding: 5px 8px; font-size: 13px; }
+  .tools input[type=color] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff; }
+  .seg label { position: relative; margin: 0; }
+  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .seg span { display: block; padding: 5px 12px; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; }
+  .seg label + label span { border-left: 1px solid var(--line); }
+  .seg input:checked + span { background: var(--accent); color: var(--accent-ink); }
+  .seg input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: -3px; }
+  .stage[data-tool="brush"] pre#out, .stage[data-tool="eraser"] pre#out {
+    cursor: crosshair; user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+
+  /* Recording badge */
+  .rec-status { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #e3ebf2; color: var(--ink); }
+  .rec-status.live { background: #fde8e6; color: #a3261c; }
+  .rec-status.live::before {
+    content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px;
+    border-radius: 50%; background: #d92d20; animation: blink 1s steps(2) infinite;
+  }
+  .rec-status.warn { background: #fff1cf; color: #6b4300; font-weight: 500; }
+  #recProgress { width: 90px; height: 8px; accent-color: #d92d20; }
+  @keyframes blink { 50% { opacity: .25; } }
+
+  .stage {
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: #ffffff;
+  }
+  .stage.inverted { background: #000000; }
+  pre#out {
+    margin: 0;
+    padding: 14px;
+    overflow: auto;
+    max-height: min(78vh, 900px);
+    min-height: 260px;
+    font-family: "Courier New", Consolas, "Liberation Mono", monospace;
+    font-size: 8px;
+    line-height: 0.9;
+    letter-spacing: 0;
+    white-space: pre;
+    color: #000000;
+    background: #ffffff;
+    tab-size: 4;
+  }
+  .stage.inverted pre#out { color: #ffffff; background: #000000; }
+
+  canvas#work { display: none; }
+  .sr { position: absolute; left: -9999px; }
+
+  @media (prefers-reduced-motion: reduce) {
+    * { transition: none !important; animation: none !important; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Image to ASCII</h1>
+  <p>Drop in a photo or a video, or turn on your webcam, and it becomes text art, in black and white or in color. Everything runs in your browser; nothing is uploaded.</p>
+</header>
+
+<main>
+  <section class="panel controls" aria-label="Controls">
+
+    <div>
+      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Choose or drop an image or video">
+        <img id="preview" alt="Preview of the current image">
+        <div class="dz-text">
+          <strong>Drop an image here, or click to choose</strong>
+          <span id="fileInfo">JPG, PNG, WEBP, GIF, MP4, WEBM or OGG</span>
+        </div>
+      </div>
+      <input class="sr" type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/ogg" tabindex="-1" aria-hidden="true">
+      <p class="error" id="error" role="alert"></p>
+      <div class="mediabar">
+        <button class="small" id="camBtn" type="button">Use webcam</button>
+        <button class="small" id="captureBtn" type="button" hidden>Capture frame</button>
+        <button class="small" id="stopCamBtn" type="button" hidden>Stop webcam</button>
+        <label class="check small" id="mirrorWrap" hidden><input type="checkbox" id="mirror" checked> Mirror</label>
+      </div>
+      <div class="playback" id="playback" hidden>
+        <button class="small" id="playBtn" type="button">Pause</button>
+        <input type="range" id="scrub" min="0" max="1000" step="1" value="0" aria-label="Video timeline">
+        <label class="check small" id="loopWrap"><input type="checkbox" id="loop" checked> Loop</label>
+        <span class="hint" id="timeLabel"></span>
+      </div>
+    </div>
+
+    <div class="field">
+      <label for="colorMode">Color mode</label>
+      <select id="colorMode">
+        <option value="mono" selected>Monochrome (B&amp;W)</option>
+        <option value="full">Full color</option>
+        <option value="xterm256">256-color (xterm palette)</option>
+        <option value="ansi16">Retro 16-color (ANSI)</option>
+      </select>
+      <p class="hint" id="colorHint">Plain text, no color. Fastest to render.</p>
+    </div>
+
+    <div class="field">
+      <label for="width">Width <output id="widthOut">100 chars</output></label>
+      <input type="range" id="width" min="40" max="200" step="1" value="100">
+    </div>
+
+    <div class="field">
+      <label for="contrast">Contrast <output id="contrastOut">1.00</output></label>
+      <input type="range" id="contrast" min="0.2" max="3" step="0.05" value="1">
+    </div>
+
+    <div class="field">
+      <label for="brightness">Brightness <output id="brightnessOut">0</output></label>
+      <input type="range" id="brightness" min="-100" max="100" step="1" value="0">
+    </div>
+
+    <div class="field">
+      <label for="saturation">Saturation <output id="saturationOut">100%</output></label>
+      <input type="range" id="saturation" min="0" max="200" step="1" value="100">
+      <p class="hint">Color modes only. Applied before palette snapping and dithering, so thin colored characters stand out.</p>
+      <p class="hint"><button class="link" id="resetTone" type="button">Reset contrast, brightness and saturation</button></p>
+    </div>
+
+    <div class="field">
+      <label for="edge">Edge boost <output id="edgeOut">Off</output></label>
+      <input type="range" id="edge" min="0" max="100" step="1" value="0">
+      <label class="check small" style="margin-top:6px"><input type="checkbox" id="edgeChars"> Draw edges as / \ | - lines</label>
+      <p class="hint">Runs a Sobel filter and darkens strong contours (brightens them when inverted) so features stay readable at low widths.</p>
+    </div>
+
+    <div class="field">
+      <label for="charset">Character set</label>
+      <select id="charset">
+        <option value="detailed">Standard detailed (70 levels)</option>
+        <option value="standard" selected>Classic (10 levels)</option>
+        <option value="blocky">Simple blocks</option>
+        <option value="minimal">Minimal (4 levels)</option>
+        <option value="custom">Custom ramp</option>
+      </select>
+      <div id="customWrap" hidden>
+        <input type="text" id="customRamp" value="01 " maxlength="200" spellcheck="false" autocomplete="off" aria-label="Custom character ramp, densest to lightest">
+      </div>
+      <p class="hint" id="rampNote"></p>
+    </div>
+
+    <div class="field">
+      <label class="check"><input type="checkbox" id="invert"> Invert (black background)</label>
+      <p class="hint">Off gives dark text on white. The tones flip with it, so the picture reads correctly either way. In the color modes only the background and character density flip; the image's colors stay as they are.</p>
+    </div>
+
+    <div class="field">
+      <label class="check"><input type="checkbox" id="dither"> Dithering (Floyd-Steinberg)</label>
+      <p class="hint">Spreads each cell's rounding error onto its neighbors so gradients blend instead of banding. Works in every color mode.</p>
+    </div>
+  </section>
+
+  <section class="result" aria-label="ASCII output">
+    <div class="toolbar">
+      <button class="primary" id="copyBtn" type="button">Copy to clipboard</button>
+      <button id="downloadBtn" type="button">Download .txt</button>
+      <button id="downloadHtmlBtn" type="button">Download .html</button>
+      <button id="downloadPngBtn" type="button">Download .png</button>
+      <button id="recordBtn" type="button" hidden>Export video (.webm)</button>
+      <span class="rec-status" id="recStatus" role="status" hidden></span>
+      <progress id="recProgress" max="100" value="0" hidden></progress>
+      <span class="grow" id="stats" aria-live="polite"></span>
+      <div class="zoom">
+        <label>Text size
+          <input type="range" id="fontSize" min="3" max="16" step="0.5" value="8" aria-label="Text size in pixels">
+        </label>
+        <label class="check small" title="Scale the text to fill the preview width"><input type="checkbox" id="autofit"> Auto-fit</label>
+      </div>
+    </div>
+    <div class="toolbar tools" role="group" aria-label="Draw and edit tools">
+      <span class="tlabel">Edit</span>
+      <div class="seg" role="radiogroup" aria-label="Tool">
+        <label><input type="radio" name="tool" value="off" checked><span>View</span></label>
+        <label><input type="radio" name="tool" value="brush"><span>Brush</span></label>
+        <label><input type="radio" name="tool" value="eraser"><span>Eraser</span></label>
+      </div>
+      <label class="mini">Char <input type="text" id="brushChar" value="@" maxlength="4" spellcheck="false" autocomplete="off" aria-label="Brush character"></label>
+      <label class="mini">Size
+        <select id="brushSize" aria-label="Brush size">
+          <option value="1">1&times;1</option>
+          <option value="2">2&times;2</option>
+          <option value="3">3&times;3</option>
+        </select>
+      </label>
+      <label class="check small"><input type="checkbox" id="brushImage" checked> Image color</label>
+      <input type="color" id="brushColor" value="#d62828" aria-label="Brush color" disabled>
+      <button class="small" id="clearEdits" type="button" disabled>Clear edits</button>
+    </div>
+    <div class="stage" id="stage" data-tool="off">
+      <pre id="out" aria-label="Generated ASCII art"></pre>
+    </div>
+  </section>
+</main>
+
+<canvas id="work"></canvas>
+<div id="mediaHost" aria-hidden="true"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // Character ramps, ordered from the densest (darkest ink) to the lightest.
+  var CHARSETS = {
+    detailed: '$@B%8&WM#*oahkbdpqwmZO0QLCJUYXzcvunxrjft/\\|()1{}[]?-_+~<>i!lI;:,"^`\'. ',
+    standard: '@%#*+=-:. ',
+    blocky:   '\u2588\u2593\u2592\u2591 ',
+    minimal:  '#:. '
+  };
+
+  var MODE_INFO = {
+    mono:     { label: 'monochrome',     hint: 'Plain text, no color. Fastest to render.' },
+    full:     { label: 'full color',     hint: 'Each character takes the average color of its patch of the image.' },
+    xterm256: { label: '256-color',      hint: 'Colors snapped to the 240 xterm palette entries (6\u00d76\u00d76 cube plus 24 greys).' },
+    ansi16:   { label: 'retro 16-color', hint: 'Colors snapped to the classic 16 ANSI terminal colors.' }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  var el = {
+    dropzone: $('dropzone'), fileInput: $('fileInput'), preview: $('preview'),
+    fileInfo: $('fileInfo'), error: $('error'),
+    colorMode: $('colorMode'), colorHint: $('colorHint'),
+    width: $('width'), widthOut: $('widthOut'),
+    contrast: $('contrast'), contrastOut: $('contrastOut'),
+    brightness: $('brightness'), brightnessOut: $('brightnessOut'),
+    resetTone: $('resetTone'), charset: $('charset'), invert: $('invert'),
+    customWrap: $('customWrap'), customRamp: $('customRamp'), rampNote: $('rampNote'), dither: $('dither'),
+    copyBtn: $('copyBtn'), downloadBtn: $('downloadBtn'), downloadHtmlBtn: $('downloadHtmlBtn'), downloadPngBtn: $('downloadPngBtn'),
+    stats: $('stats'), fontSize: $('fontSize'), stage: $('stage'), out: $('out'), work: $('work'), host: $('mediaHost'),
+    camBtn: $('camBtn'), captureBtn: $('captureBtn'), stopCamBtn: $('stopCamBtn'),
+    mirror: $('mirror'), mirrorWrap: $('mirrorWrap'),
+    playback: $('playback'), playBtn: $('playBtn'), scrub: $('scrub'),
+    loop: $('loop'), loopWrap: $('loopWrap'), timeLabel: $('timeLabel'),
+    saturation: $('saturation'), saturationOut: $('saturationOut'),
+    edge: $('edge'), edgeOut: $('edgeOut'), edgeChars: $('edgeChars'),
+    autofit: $('autofit'), brushChar: $('brushChar'), brushSize: $('brushSize'),
+    brushImage: $('brushImage'), brushColor: $('brushColor'), clearEdits: $('clearEdits'),
+    recordBtn: $('recordBtn'), recStatus: $('recStatus'), recProgress: $('recProgress')
+  };
+
+  // text: clean plain-text art (always). html: colored markup, only built in color modes.
+  // colors: packed RGB per cell (-1 = no ink), only in color modes; used by the PNG export.
+  var state = { src: null, w: 0, h: 0, name: 'sample', text: '', html: null, inverted: false,
+                cols: 0, rows: 0, colors: null, rgbPacked: null, mirror: false, live: false };
+  var scheduled = false;
+  var fitDirty = true, fitCols = 0, manualSize = 8;   // Auto-fit bookkeeping
+  var edit = null, painting = null;                    // hand-drawn edit layer and the active stroke
+  var cellRatio = 0.5; // character width divided by line height; measured below
+  var lineHeightEm = 0.9; // line height of the preview, in em; read from the CSS below
+
+  /* ---------- Palettes for the retro modes ---------- */
+  function pack(r, g, b) { return (r << 16) | (g << 8) | b; }
+
+  var ANSI16 = [
+    [0, 0, 0], [170, 0, 0], [0, 170, 0], [170, 85, 0],
+    [0, 0, 170], [170, 0, 170], [0, 170, 170], [170, 170, 170],
+    [85, 85, 85], [255, 85, 85], [85, 255, 85], [255, 255, 85],
+    [85, 85, 255], [255, 85, 255], [85, 255, 255], [255, 255, 255]
+  ];
+
+  // xterm entries 16..255: a 6x6x6 colour cube followed by 24 greys
+  var XTERM = (function () {
+    var levels = [0, 95, 135, 175, 215, 255], list = [], r, g, b, i;
+    for (r = 0; r < 6; r++) for (g = 0; g < 6; g++) for (b = 0; b < 6; b++) {
+      list.push([levels[r], levels[g], levels[b]]);
+    }
+    for (i = 0; i < 24; i++) { var v = 8 + i * 10; list.push([v, v, v]); }
+    return list;
+  })();
+
+  var caches = { ansi16: new Map(), xterm256: new Map() };
+  var palettes = { ansi16: ANSI16, xterm256: XTERM };
+
+  function nearest(mode, r, g, b) {
+    var key = pack(r, g, b);
+    var cache = caches[mode];
+    var hit = cache.get(key);
+    if (hit !== undefined) return hit;
+    var pal = palettes[mode], best = 0, bestD = Infinity;
+    for (var i = 0; i < pal.length; i++) {
+      var dr = r - pal[i][0], dg = g - pal[i][1], db = b - pal[i][2];
+      // Weighted distance: the eye is most sensitive to green, least to blue
+      var d = 2 * dr * dr + 4 * dg * dg + 3 * db * db;
+      if (d < bestD) { bestD = d; best = i; }
+    }
+    var out = pack(pal[best][0], pal[best][1], pal[best][2]);
+    if (cache.size > 150000) cache.clear();
+    cache.set(key, out);
+    return out;
+  }
+
+  /* ---------- Character ramps ---------- */
+  var RAMPS = {};
+  Object.keys(CHARSETS).forEach(function (k) { RAMPS[k] = Array.from(CHARSETS[k]); });
+
+  // Returns the active ramp as an array of characters (densest first).
+  // A custom ramp with fewer than 2 characters falls back to Classic so nothing divides by zero.
+  function getRamp() {
+    var key = el.charset.value;
+    if (key !== 'custom') {
+      el.rampNote.textContent = '';
+      return RAMPS[key] || RAMPS.standard;
+    }
+    // Tabs, non-breaking spaces and the like would break the grid, so they become plain spaces
+    var arr = Array.from(el.customRamp.value.replace(/\s/g, ' '));
+    if (arr.length < 2) {
+      el.rampNote.textContent = 'Type at least 2 characters. Using the Classic ramp until then.';
+      return RAMPS.standard;
+    }
+    el.rampNote.textContent = arr.length + ' levels. Write them from the densest character to the lightest.';
+    return arr;
+  }
+
+  /* ---------- Floyd-Steinberg error diffusion ---------- */
+  function addClamped(buf, i, d) {
+    var v = buf[i] + d;
+    buf[i] = v < 0 ? 0 : v > 255 ? 255 : v;
+  }
+
+  // Pushes `err` for channel c of cell (x, y) onto its unprocessed neighbors:
+  // 7/16 right, 3/16 below-left, 5/16 below, 1/16 below-right. buf holds nch channels per cell.
+  function spread(buf, nch, cols, rows, x, y, c, err) {
+    if (x + 1 < cols) addClamped(buf, (y * cols + x + 1) * nch + c, err * 7 / 16);
+    if (y + 1 < rows) {
+      if (x > 0) addClamped(buf, ((y + 1) * cols + x - 1) * nch + c, err * 3 / 16);
+      addClamped(buf, ((y + 1) * cols + x) * nch + c, err * 5 / 16);
+      if (x + 1 < cols) addClamped(buf, ((y + 1) * cols + x + 1) * nch + c, err / 16);
+    }
+  }
+
+  /* ---------- Sobel edge detection ---------- */
+  var EDGE_CHARS = [null, '-', '|', '/', '\\'];
+
+  // L: luminance grid (0..255). Returns per-cell edge strength w (0..1) and, when wantDir is set,
+  // a line-character code for cells that are strong enough edges (1 '-', 2 '|', 3 '/', 4 '\').
+  // The gradient is corrected for the non-square character cells so diagonals stay diagonal.
+  function sobel(L, cols, rows, boost, wantDir) {
+    var w = new Float32Array(cols * rows);
+    var dir = wantDir ? new Uint8Array(cols * rows) : null;
+    var thr = 0.55 - 0.35 * boost;      // more boost draws line characters on weaker edges too
+    for (var y = 0; y < rows; y++) {
+      var ym = (y > 0 ? y - 1 : 0) * cols, y0 = y * cols, yp = (y < rows - 1 ? y + 1 : y) * cols;
+      for (var x = 0; x < cols; x++) {
+        var xm = x > 0 ? x - 1 : 0, xp = x < cols - 1 ? x + 1 : x;
+        var a = L[ym + xm], b = L[ym + x], c = L[ym + xp];
+        var d = L[y0 + xm], f = L[y0 + xp];
+        var g = L[yp + xm], h = L[yp + x], i = L[yp + xp];
+        var gx = (c + 2 * f + i) - (a + 2 * d + g);
+        var gy = (g + 2 * h + i) - (a + 2 * b + c);
+        var e = Math.sqrt(gx * gx + gy * gy) / 360;
+        if (e > 1) e = 1;
+        w[y0 + x] = e;
+        if (dir && e >= thr) {
+          // The edge runs perpendicular to the gradient
+          var ang = Math.atan2(gy * cellRatio, gx) * 57.29578 + 90;
+          ang = ((ang % 180) + 180) % 180;
+          dir[y0 + x] = (ang < 22.5 || ang >= 157.5) ? 1 : ang < 67.5 ? 4 : ang < 112.5 ? 2 : 3;
+        }
+      }
+    }
+    return { w: w, dir: dir };
+  }
+
+  /* ---------- Small helpers ---------- */
+  function hex6(n) { return ('000000' + n.toString(16)).slice(-6); }
+
+  function escapeHtml(s) {
+    return s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  }
+
+  function escChar(ch) {
+    return ch === '&' ? '&amp;' : ch === '<' ? '&lt;' : ch === '>' ? '&gt;' : ch;
+  }
+
+  /* ---------- Font metrics: work out how wide a glyph is vs. its row height ---------- */
+  function measureCellRatio() {
+    var cs = getComputedStyle(el.out);
+    var lh = parseFloat(cs.lineHeight) / parseFloat(cs.fontSize);
+    if (!isFinite(lh) || lh <= 0) lh = 0.9;
+    lineHeightEm = lh;
+    var c = document.createElement('canvas').getContext('2d');
+    c.font = '100px ' + cs.fontFamily;
+    var cw = c.measureText('M').width / 100;
+    if (!isFinite(cw) || cw <= 0) cw = 0.6;
+    // cw/lh is how much narrower a cell is than it is tall (about 0.5 to 0.7).
+    // Sampling rows at 1/ratio times the column step cancels the stretching.
+    cellRatio = Math.min(0.9, Math.max(0.3, cw / lh));
+  }
+
+  /* ---------- Image loading ---------- */
+  function setError(msg) { el.error.textContent = msg || ''; }
+
+  function setSource(src, w, h, name, previewUrl) {
+    state.src = src; state.w = w; state.h = h; state.name = name; state.mirror = false;
+    fitDirty = true;
+    if (previewUrl) el.preview.src = previewUrl;
+    el.fileInfo.textContent = name + ' (' + w + ' \u00d7 ' + h + ' px)';
+    schedule();
+  }
+
+  function kindOf(file) {
+    var t = file.type, n = file.name.toLowerCase();
+    if (t === 'image/gif' || /\.gif$/.test(n)) return 'gif';
+    if (['image/jpeg', 'image/png', 'image/webp'].indexOf(t) !== -1) return 'image';
+    if (['video/mp4', 'video/webm', 'video/ogg'].indexOf(t) !== -1 || /\.(mp4|m4v|webm|ogv|ogg)$/.test(n)) return 'video';
+    return null;
+  }
+
+  function loadFile(file) {
+    setError('');
+    if (!file) return;
+    var kind = kindOf(file);
+    if (!kind) {
+      setError('That file is not supported. Choose a JPG, PNG, WEBP or GIF image, or an MP4, WEBM or OGG video.');
+      return;
+    }
+    var my = ++token;   // a newer request (or Stop) makes older async loads give up
+    if (kind === 'video') { loadVideo(file, my); return; }
+    if (kind === 'gif') {
+      isAnimatedGif(file).then(function (anim) {
+        if (my !== token) return;
+        if (anim) loadGif(file, my); else loadStill(file, my);
+      });
+      return;
+    }
+    loadStill(file, my);
+  }
+
+  // Counts graphic-control blocks: more than one frame means the GIF animates
+  function isAnimatedGif(file) {
+    if (!file.arrayBuffer) return Promise.resolve(true);
+    return file.arrayBuffer().then(function (buf) {
+      var a = new Uint8Array(buf), frames = 0;
+      for (var i = 0; i < a.length - 3; i++) {
+        if (a[i] === 0x21 && a[i + 1] === 0xF9 && a[i + 2] === 0x04) frames++;
+      }
+      return frames > 1;
+    }, function () { return true; });
+  }
+
+  function loadStill(file, my) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.onload = function () {
+      if (my !== token) { URL.revokeObjectURL(url); return; }
+      clearMedia();   // stops any video, GIF or camera loop before the still takes over
+      edit = null; updateEditUI();   // a new picture starts with a clean edit layer
+      setSource(img, img.naturalWidth, img.naturalHeight, file.name, url);
+    };
+    img.onerror = function () {
+      URL.revokeObjectURL(url);
+      if (my === token) setError('Could not read that image. Try a different file.');
+    };
+    img.src = url;
+  }
+
+  // Animated GIFs: a tiny, nearly invisible <img> in the page keeps animating,
+  // and the loop samples its current frame.
+  function loadGif(file, my) {
+    var url = URL.createObjectURL(file);
+    var img = new Image();
+    img.alt = '';
+    var drop = function () { URL.revokeObjectURL(url); if (img.parentNode) img.parentNode.removeChild(img); };
+    img.onload = function () {
+      if (my !== token) { drop(); return; }
+      if (!img.naturalWidth) { drop(); setError('Could not read that GIF.'); return; }
+      activate({ kind: 'gif', el: img, url: url, playing: false }, file.name);
+      resumePlayback();
+    };
+    img.onerror = function () { drop(); if (my === token) setError('Could not read that GIF.'); };
+    el.host.appendChild(img);
+    img.src = url;
+  }
+
+  // Video files play in a hidden <video> (muted, looping, inline); the loop samples its frames.
+  function loadVideo(file, my) {
+    var url = URL.createObjectURL(file);
+    var v = document.createElement('video');
+    v.muted = true; v.defaultMuted = true;
+    v.loop = el.loop.checked;
+    v.playsInline = true; v.setAttribute('playsinline', '');
+    v.preload = 'auto';
+    var drop = function () { URL.revokeObjectURL(url); if (v.parentNode) v.parentNode.removeChild(v); };
+    v.onloadeddata = function () {
+      v.onloadeddata = null;
+      if (my !== token) { drop(); return; }
+      if (!v.videoWidth) { drop(); setError('That file has no video track.'); return; }
+      v.onseeked = function () {
+        if (media && media.el === v) { if (!media.playing) schedule(); updateTimeline(); }
+      };
+      v.onended = function () { if (media && media.el === v) pausePlayback(); };   // only when Loop is off
+      activate({ kind: 'video', el: v, url: url, playing: false }, file.name);
+      resumePlayback();
+    };
+    v.onerror = function () {
+      drop();
+      if (my === token) setError('This browser could not play that video. Try MP4 (H.264), WEBM or OGG.');
+    };
+    el.host.appendChild(v);
+    v.src = url;
+  }
+
+  // A built-in sample so the page is never empty: a lit sphere on a striped floor.
+  // It has color in it, so the color modes have something to show right away.
+  function makeSample() {
+    var W = 640, H = 420;
+    var c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    var g = c.getContext('2d');
+
+    var sky = g.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, '#1f2a5a'); sky.addColorStop(0.55, '#f08a4b'); sky.addColorStop(1, '#fbe9c6');
+    g.fillStyle = sky; g.fillRect(0, 0, W, H);
+
+    // Floor stripes
+    for (var i = 0; i < 14; i++) {
+      var y = H * 0.62 + i * i * 1.9;
+      g.fillStyle = i % 2 ? 'rgba(20,30,70,0.38)' : 'rgba(20,30,70,0.10)';
+      g.fillRect(0, y, W, 6 + i * 1.8);
+    }
+
+    // Shadow
+    g.fillStyle = 'rgba(10,15,40,0.5)';
+    g.beginPath(); g.ellipse(350, 342, 150, 24, 0, 0, Math.PI * 2); g.fill();
+
+    // Sphere
+    var r = g.createRadialGradient(250, 150, 12, 290, 215, 150);
+    r.addColorStop(0, '#fffbe8'); r.addColorStop(0.45, '#2fb5a3'); r.addColorStop(1, '#0a1f2e');
+    g.fillStyle = r;
+    g.beginPath(); g.arc(290, 215, 135, 0, Math.PI * 2); g.fill();
+
+    // Ring around the sphere
+    g.strokeStyle = 'rgba(200,40,70,0.92)'; g.lineWidth = 14;
+    g.beginPath(); g.ellipse(290, 215, 205, 40, -0.25, Math.PI * 0.08, Math.PI * 0.92); g.stroke();
+
+    // Small bright moon
+    var m = g.createRadialGradient(535, 78, 4, 535, 78, 46);
+    m.addColorStop(0, '#ffffff'); m.addColorStop(1, '#f2c14e');
+    g.fillStyle = m; g.beginPath(); g.arc(535, 78, 42, 0, Math.PI * 2); g.fill();
+
+    setSource(c, W, H, 'Sample image', c.toDataURL('image/png'));
+  }
+
+  /* ---------- Conversion ---------- */
+  // Shrinks in halving steps so large photos are averaged rather than aliased.
+  // Every output pixel is therefore the average color of its cell in the source.
+  // The scratch canvases are reused so live video does not allocate new ones every frame.
+  var scratch = [];
+  function sampleToGrid(cols, rows, mirror) {
+    var cur = state.src, cw = state.w, ch = state.h, step = 0;
+    while (cw > cols * 2 && ch > rows * 2) {
+      var nw = Math.max(cols, Math.ceil(cw / 2));
+      var nh = Math.max(rows, Math.ceil(ch / 2));
+      var tmp = scratch[step] || (scratch[step] = document.createElement('canvas'));
+      if (tmp.width !== nw || tmp.height !== nh) { tmp.width = nw; tmp.height = nh; }
+      var tg = tmp.getContext('2d');
+      tg.fillStyle = '#fff'; tg.fillRect(0, 0, nw, nh); // flatten transparency onto white
+      tg.imageSmoothingEnabled = true; tg.imageSmoothingQuality = 'high';
+      tg.drawImage(cur, 0, 0, nw, nh);
+      cur = tmp; cw = nw; ch = nh; step++;
+    }
+    var cvs = el.work;
+    cvs.width = cols; cvs.height = rows;
+    var g = cvs.getContext('2d', { willReadFrequently: true });
+    g.fillStyle = '#fff'; g.fillRect(0, 0, cols, rows);
+    g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high';
+    if (mirror) { g.save(); g.translate(cols, 0); g.scale(-1, 1); }   // like a mirror
+    g.drawImage(cur, 0, 0, cols, rows);
+    if (mirror) g.restore();
+    return g.getImageData(0, 0, cols, rows).data;
+  }
+
+  function render() {
+    scheduled = false;
+    if (!state.src || !state.w || !state.h) return;
+
+    var cols = parseInt(el.width.value, 10);
+    var contrast = parseFloat(el.contrast.value);
+    var brightness = parseInt(el.brightness.value, 10);
+    var saturation = parseInt(el.saturation.value, 10) / 100;
+    var edge = parseInt(el.edge.value, 10) / 100;           // 0 = off
+    var edgeLines = edge > 0 && el.edgeChars.checked;
+    var inverted = el.invert.checked;
+    var dither = el.dither.checked;
+    var mode = el.colorMode.value;
+    var isColor = mode !== 'mono';
+    var ramp = getRamp();          // array of characters, densest first (always 2 or more)
+    var last = ramp.length - 1;
+    var mirror = (media && media.kind === 'webcam') ? el.mirror.checked : state.mirror;
+
+    // Rows are sampled at 1/cellRatio times the column step (about 2x for typical fonts)
+    var rows = Math.max(1, Math.round(cols * (state.h / state.w) * cellRatio));
+    var data = sampleToGrid(cols, rows, mirror);
+    var N = cols * rows;
+    var inkTarget = inverted ? 255 : 0;   // outlines go toward the "inked" end of the tone range
+
+    // The edit layer is keyed to the grid size; a different size starts a fresh layer
+    if (!edit || edit.cols !== cols || edit.rows !== rows) { edit = newEdit(cols, rows); updateEditUI(); }
+    var editCh = edit.used ? edit.ch : null, editCol = edit.col;
+    var inkPacked = inverted ? 0xffffff : 0x000000;
+
+    var lines = new Array(rows);
+    var htmlLines = isColor ? new Array(rows) : null;
+    var colors = isColor ? new Int32Array(N).fill(-1) : null;
+    var x, y, k, p, t, q, idx, v, bw, sob, ew = null, ed = null;
+
+    if (!isColor) {
+      /* Monochrome: plain text only, no markup at all.
+         Luminance (0.299 R + 0.587 G + 0.114 B) is adjusted for contrast and brightness first. */
+      var lumBuf = new Float32Array(N);
+      for (k = 0, p = 0; k < N; k++, p += 4) {
+        var lum = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+        v = (lum - 128) * contrast + 128 + brightness;
+        lumBuf[k] = v < 0 ? 0 : v > 255 ? 255 : v;
+      }
+      if (edge > 0) {
+        sob = sobel(lumBuf, cols, rows, edge, edgeLines);
+        ew = sob.w; ed = sob.dir;
+        for (k = 0; k < N; k++) {
+          bw = Math.min(1, ew[k] * edge * 1.6);
+          if (bw > 0) lumBuf[k] += (inkTarget - lumBuf[k]) * bw;
+        }
+      }
+      for (y = 0; y < rows; y++) {
+        var line = '';
+        for (x = 0; x < cols; x++) {
+          k = y * cols + x;
+          v = lumBuf[k];
+          t = v / 255;                    // 0 = black, 1 = white
+          if (inverted) t = 1 - t;        // light text on black: bright pixels get dense glyphs
+          idx = Math.round(t * last);
+          if (editCh && editCh[k] !== undefined) { line += editCh[k]; continue; }   // hand-drawn edit wins
+          if (ed && ed[k]) { line += EDGE_CHARS[ed[k]]; continue; }   // line character on a strong edge
+          if (dither) {
+            q = idx / last;               // the tone this glyph stands for
+            if (inverted) q = 1 - q;
+            spread(lumBuf, 1, cols, rows, x, y, 0, v - q * 255);
+          }
+          line += ramp[idx];
+        }
+        lines[y] = line;
+      }
+    } else {
+      /* Color: saturate, then adjust contrast and brightness per channel, optionally boost edges,
+         pick the glyph from the luminance, and color the glyph with the (optionally palette-snapped)
+         RGB. Invert changes only glyph density and the background, never the hue.
+         Dithering: in the palette modes the RGB snapping error is diffused; in Full color there is
+         no snapping, so the glyph-density error is diffused through a separate luminance buffer
+         and the displayed colors stay true. */
+      var rgb = new Float32Array(N * 3);
+      for (k = 0, p = 0; k < N; k++, p += 4) {
+        var r = data[p], g = data[p + 1], b = data[p + 2];
+        if (saturation !== 1) {
+          var gray = 0.299 * r + 0.587 * g + 0.114 * b;
+          r = gray + (r - gray) * saturation;
+          g = gray + (g - gray) * saturation;
+          b = gray + (b - gray) * saturation;
+        }
+        r = (r - 128) * contrast + 128 + brightness;
+        g = (g - 128) * contrast + 128 + brightness;
+        b = (b - 128) * contrast + 128 + brightness;
+        rgb[k * 3]     = r < 0 ? 0 : r > 255 ? 255 : Math.round(r);
+        rgb[k * 3 + 1] = g < 0 ? 0 : g > 255 ? 255 : Math.round(g);
+        rgb[k * 3 + 2] = b < 0 ? 0 : b > 255 ? 255 : Math.round(b);
+      }
+      if (edge > 0) {
+        var L = new Float32Array(N);
+        for (k = 0; k < N; k++) L[k] = 0.299 * rgb[k * 3] + 0.587 * rgb[k * 3 + 1] + 0.114 * rgb[k * 3 + 2];
+        sob = sobel(L, cols, rows, edge, edgeLines);
+        ew = sob.w; ed = sob.dir;
+        for (k = 0; k < N; k++) {
+          bw = Math.min(1, ew[k] * edge * 1.6);
+          if (bw > 0) {
+            rgb[k * 3]     += (inkTarget - rgb[k * 3]) * bw;
+            rgb[k * 3 + 1] += (inkTarget - rgb[k * 3 + 1]) * bw;
+            rgb[k * 3 + 2] += (inkTarget - rgb[k * 3 + 2]) * bw;
+          }
+        }
+      }
+      var lumB = null;
+      if (dither && mode === 'full') {
+        lumB = new Float32Array(N);
+        for (k = 0; k < N; k++) lumB[k] = 0.299 * rgb[k * 3] + 0.587 * rgb[k * 3 + 1] + 0.114 * rgb[k * 3 + 2];
+      }
+
+      var escRamp = ramp.map(escChar);
+      var rgbPacked = new Int32Array(N);   // each cell's color, kept so the brush can pick it up
+
+      for (y = 0; y < rows; y++) {
+        var plain = '', markup = '', buf = '', cur = -1;
+        for (x = 0; x < cols; x++) {
+          k = y * cols + x;
+          var rr = Math.round(rgb[k * 3]), gg = Math.round(rgb[k * 3 + 1]), bb = Math.round(rgb[k * 3 + 2]);
+          rgbPacked[k] = pack(rr, gg, bb);
+
+          var glyph, escGlyph, isSpace, key = -1;
+          var userGlyph = editCh ? editCh[k] : undefined;
+
+          if (userGlyph !== undefined) {
+            // The hand-drawn edit layer always wins over the converted image for this cell
+            glyph = userGlyph;
+            escGlyph = escChar(userGlyph);
+            isSpace = userGlyph === ' ';
+            key = editCol[k] >= 0 ? editCol[k] : inkPacked;
+          } else {
+            var lv = lumB ? lumB[k] : 0.299 * rr + 0.587 * gg + 0.114 * bb;
+            t = lv / 255;
+            if (inverted) t = 1 - t;
+            idx = Math.round(t * last);
+            var edgeGlyph = ed ? ed[k] : 0;
+            if (lumB && !edgeGlyph) {
+              q = idx / last;
+              if (inverted) q = 1 - q;
+              spread(lumB, 1, cols, rows, x, y, 0, lv - q * 255);
+            }
+            glyph = edgeGlyph ? EDGE_CHARS[edgeGlyph] : ramp[idx];
+            escGlyph = edgeGlyph ? glyph : escRamp[idx];
+            isSpace = glyph === ' ';
+
+            if (mode === 'full') {
+              key = pack(rr, gg, bb);
+            } else if (!isSpace || dither) {
+              key = nearest(mode, rr, gg, bb);
+              if (dither) {
+                // oldRGB - snappedPaletteRGB, spread to the neighbors (clamped to 0..255)
+                spread(rgb, 3, cols, rows, x, y, 0, rr - ((key >> 16) & 255));
+                spread(rgb, 3, cols, rows, x, y, 1, gg - ((key >> 8) & 255));
+                spread(rgb, 3, cols, rows, x, y, 2, bb - (key & 255));
+              }
+            }
+          }
+          plain += glyph;
+
+          // Spaces show no ink, so they ride along in the current run (or stay plain)
+          if (isSpace) {
+            if (cur !== -1) buf += ' '; else markup += ' ';
+            continue;
+          }
+
+          colors[k] = key;
+          if (key !== cur) {
+            // Colour changed: close the previous run and start a new one
+            if (cur !== -1) markup += '<span style="color:#' + hex6(cur) + '">' + buf + '</span>';
+            cur = key; buf = '';
+          }
+          buf += escGlyph;
+        }
+        if (cur !== -1) markup += '<span style="color:#' + hex6(cur) + '">' + buf + '</span>';
+        lines[y] = plain;
+        htmlLines[y] = markup;
+      }
+    }
+
+    state.text = lines.join('\n');
+    state.inverted = inverted;
+    state.cols = cols;
+    state.rows = rows;
+    state.colors = colors;
+    state.rgbPacked = isColor ? rgbPacked : null;
+    state.html = isColor ? htmlLines.join('\n') : null;
+
+    if (isColor) el.out.innerHTML = state.html;   // one assignment, built from an array
+    else el.out.textContent = state.text;
+
+    el.stage.classList.toggle('inverted', inverted);
+    el.stats.textContent = cols + ' \u00d7 ' + rows + ' characters, ' +
+      state.text.length.toLocaleString() + ' total, ' + MODE_INFO[mode].label +
+      (dither ? ', dithered' : '') + (edge > 0 ? ', edge boost' : '') + (edit.used ? ', edited' : '');
+
+    if (el.autofit.checked && (fitDirty || fitCols !== cols)) applyAutoFit();
+    if (rec) recordFrame();
+  }
+
+  function schedule() {
+    // While a live loop runs it redraws every frame anyway, so there is nothing to queue
+    if (state.live || scheduled) return;
+    scheduled = true;
+    requestAnimationFrame(render);
+  }
+
+  /* ---------- Live sources: webcam, video file, animated GIF ---------- */
+  // media is the one active live source: { kind: 'webcam'|'video'|'gif', el, url, stream, playing, frozen }.
+  // Exactly one requestAnimationFrame loop (rafId) exists at a time; stopLoop() always runs first.
+  var media = null;
+  var rafId = 0, lastFrame = 0, token = 0;
+
+  function fmtTime(t) {
+    var m = Math.floor(t / 60), s = Math.floor(t % 60);
+    return m + ':' + (s < 10 ? '0' : '') + s;
+  }
+
+  function dimsOf(e) {
+    return e.tagName === 'VIDEO' ? [e.videoWidth, e.videoHeight]
+                                 : [e.naturalWidth || e.width, e.naturalHeight || e.height];
+  }
+
+  function snapshotCanvas(src, w, h) {
+    var c = document.createElement('canvas');
+    c.width = w; c.height = h;
+    c.getContext('2d').drawImage(src, 0, 0, w, h);
+    return c;
+  }
+
+  function previewOf(src, w, h) {
+    try {
+      var c = document.createElement('canvas');
+      c.width = 144; c.height = Math.max(1, Math.round(144 * h / w));
+      c.getContext('2d').drawImage(src, 0, 0, c.width, c.height);
+      return c.toDataURL('image/jpeg', 0.7);
+    } catch (e) { return ''; }
+  }
+
+  function stopLoop() {
+    if (rafId) cancelAnimationFrame(rafId);
+    rafId = 0;
+    state.live = false;
+  }
+
+  function startLoop() {
+    stopLoop();
+    state.live = true;
+    rafId = requestAnimationFrame(loop);
+  }
+
+  function loop(now) {
+    rafId = requestAnimationFrame(loop);
+    if (!media || now - lastFrame < 33) return;     // about 30 frames per second at most
+    var e = media.el;
+    var ready = media.kind === 'gif' ? (e.complete && e.naturalWidth > 0)
+                                     : (e.readyState >= 2 && e.videoWidth > 0);
+    if (!ready) return;
+    lastFrame = now;
+    var d = dimsOf(e);
+    state.w = d[0]; state.h = d[1];
+    render();
+    updateTimeline();
+  }
+
+  function updateTimeline() {
+    if (!media || media.kind !== 'video') return;
+    var v = media.el, d = v.duration;
+    if (!isFinite(d) || d <= 0) { el.timeLabel.textContent = ''; return; }
+    if (document.activeElement !== el.scrub) el.scrub.value = Math.round(v.currentTime / d * 1000);
+    el.timeLabel.textContent = fmtTime(v.currentTime) + ' / ' + fmtTime(d);
+  }
+
+  function updateMediaUI() {
+    var kind = media ? media.kind : null;
+    var cam = kind === 'webcam';
+    var clip = kind === 'video' || kind === 'gif';
+    el.camBtn.hidden = cam;
+    el.captureBtn.hidden = !cam;
+    el.stopCamBtn.hidden = !cam;
+    el.mirrorWrap.hidden = !cam;
+    el.playback.hidden = !clip;
+    el.scrub.hidden = kind !== 'video';
+    el.loopWrap.hidden = kind !== 'video';
+    el.timeLabel.hidden = kind !== 'video';
+    el.captureBtn.textContent = (media && media.frozen) ? 'Resume live' : 'Capture frame';
+    el.playBtn.textContent = (media && media.playing) ? 'Pause' : 'Play';
+    var canRec = kind === 'video' || kind === 'webcam';
+    el.recordBtn.hidden = !canRec;
+    el.recordBtn.textContent = rec ? 'Stop & save .webm' : (kind === 'video' ? 'Export full loop (.webm)' : 'Record .webm');
+    if (!canRec && !rec) el.recProgress.hidden = true;
+  }
+
+  // Stops the loop and releases everything the current live source holds
+  function clearMedia() {
+    if (rec) stopRecording();   // saves what was recorded so far
+    stopLoop();
+    var m = media;
+    media = null;
+    if (m) {
+      var e = m.el;
+      e.onerror = e.onseeked = e.onended = e.onloadeddata = null;
+      if (m.stream) m.stream.getTracks().forEach(function (t) { t.onended = null; t.stop(); });
+      if (m.kind === 'video') { e.pause(); e.removeAttribute('src'); e.load(); }
+      if (m.kind === 'webcam') e.srcObject = null;
+      if (e.parentNode) e.parentNode.removeChild(e);
+      if (m.url) URL.revokeObjectURL(m.url);
+    }
+    updateMediaUI();
+  }
+
+  // Makes m the active source (the previous one is released first)
+  function activate(m, name) {
+    clearMedia();
+    media = m;
+    var d = dimsOf(m.el);
+    state.src = m.el; state.w = d[0]; state.h = d[1]; state.name = name; state.mirror = false;
+    fitDirty = true;
+    edit = null; updateEditUI();
+    var pv = previewOf(m.el, d[0], d[1]);
+    if (pv) el.preview.src = pv;
+    var extra = (m.kind === 'video' && isFinite(m.el.duration)) ? ', ' + fmtTime(m.el.duration) : '';
+    el.fileInfo.textContent = name + ' (' + d[0] + ' \u00d7 ' + d[1] + ' px' + extra + ')';
+    updateMediaUI();
+  }
+
+  function resumePlayback() {
+    var m = media;
+    if (!m || m.kind === 'webcam') return;
+    state.src = m.el;
+    m.playing = true;
+    if (m.kind === 'video') {
+      if (m.el.ended) m.el.currentTime = 0;
+      var pr = m.el.play();
+      if (pr && pr.catch) pr.catch(function () {
+        // Autoplay was refused: stay paused and let the Play button start it
+        if (media === m) { m.playing = false; stopLoop(); updateMediaUI(); schedule(); }
+      });
+    }
+    startLoop();
+    updateMediaUI();
+  }
+
+  function pausePlayback() {
+    var m = media;
+    if (!m || m.kind === 'webcam') return;
+    if (m.kind === 'video') {
+      m.el.pause();
+    } else {
+      var d = dimsOf(m.el);                       // a GIF cannot be paused, so freeze its current frame
+      state.src = snapshotCanvas(m.el, d[0], d[1]);
+    }
+    m.playing = false;
+    stopLoop();
+    updateMediaUI();
+    updateTimeline();
+    schedule();
+  }
+
+  /* ----- Webcam ----- */
+  function camError(err) {
+    var n = err && err.name;
+    if (n === 'NotAllowedError' || n === 'PermissionDeniedError' || n === 'SecurityError') {
+      return 'Camera access was blocked. Allow the camera for this page in your browser settings, then try again.';
+    }
+    if (n === 'NotFoundError' || n === 'DevicesNotFoundError' || n === 'OverconstrainedError') {
+      return 'No camera was found on this device.';
+    }
+    if (n === 'NotReadableError' || n === 'TrackStartError' || n === 'AbortError') {
+      return 'The camera could not be started. It may be in use by another app.';
+    }
+    return 'Could not start the camera.';
+  }
+
+  function startWebcam() {
+    setError('');
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setError('The camera is not available here. Open this page over https:// or as a local file in a current browser.');
+      return;
+    }
+    var my = ++token;
+    el.camBtn.disabled = true;
+    navigator.mediaDevices.getUserMedia({ video: true }).then(function (stream) {
+      var release = function () { stream.getTracks().forEach(function (t) { t.stop(); }); };
+      if (my !== token) { release(); el.camBtn.disabled = false; return; }
+      var v = document.createElement('video');
+      v.muted = true; v.autoplay = true;
+      v.playsInline = true; v.setAttribute('playsinline', '');
+      v.srcObject = stream;
+      el.host.appendChild(v);
+      v.onloadeddata = function () {
+        v.onloadeddata = null;
+        el.camBtn.disabled = false;
+        if (my !== token) { release(); if (v.parentNode) v.parentNode.removeChild(v); return; }
+        var m = { kind: 'webcam', el: v, stream: stream, playing: true, frozen: false };
+        activate(m, 'Webcam');
+        var tr = stream.getVideoTracks()[0];
+        if (tr) tr.onended = function () {
+          if (media === m) { setError('The camera was disconnected.'); stopWebcam(); }
+        };
+        startLoop();
+      };
+      var pr = v.play();
+      if (pr && pr.catch) pr.catch(function () {});
+    }).catch(function (err) {
+      el.camBtn.disabled = false;
+      if (my === token) setError(camError(err));
+    });
+  }
+
+  // Releases the camera and keeps the last frame as a still image so it can still be exported
+  function stopWebcam() {
+    var m = media;
+    if (!m || m.kind !== 'webcam') return;
+    if (!m.frozen && !m.el.videoWidth) { clearMedia(); makeSample(); return; }
+    var snap = m.frozen ? state.src : snapshotCanvas(m.el, m.el.videoWidth, m.el.videoHeight);
+    var mirrored = el.mirror.checked;
+    clearMedia();                                   // stops the loop and every camera track
+    setSource(snap, snap.width, snap.height, 'webcam-frame', previewOf(snap, snap.width, snap.height));
+    state.mirror = mirrored;
+    schedule();
+  }
+
+  /* ---------- Video export (.webm) ---------- */
+  // Every ASCII frame that render() produces is painted onto an offscreen canvas with the same
+  // routine as the PNG export, and MediaRecorder captures that canvas as a WebM stream.
+  var rec = null, recMsgTimer = 0;
+
+  function setRecStatus(text, cls) {
+    clearTimeout(recMsgTimer);
+    el.recStatus.hidden = !text;
+    el.recStatus.textContent = text || '';
+    el.recStatus.className = 'rec-status' + (cls ? ' ' + cls : '');
+    if (text && cls !== 'live') {
+      recMsgTimer = setTimeout(function () { if (!rec) setRecStatus('', ''); }, 7000);
+    }
+  }
+
+  function pickMime() {
+    if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) return '';
+    var list = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'];
+    for (var i = 0; i < list.length; i++) {
+      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(list[i])) return list[i];
+    }
+    return '';
+  }
+
+  function updateRecUI() {
+    var r = rec;
+    if (!r || r.stopping) return;
+    var txt = 'REC ' + fmtTime((performance.now() - r.t0) / 1000);
+    if (r.vid && isFinite(r.vid.duration) && r.vid.duration > 0) {
+      var pct = Math.min(100, Math.round(r.vid.currentTime / r.vid.duration * 100));
+      txt += ' (' + pct + '%)';
+      el.recProgress.hidden = false;
+      el.recProgress.value = pct;
+    }
+    setRecStatus(txt, 'live');
+  }
+
+  // Paints the current ASCII frame into the recording canvas (fixed size, chosen at the start)
+  function recordFrame() {
+    var r = rec;
+    if (!r || r.stopping || !state.text) return;
+    var L = asciiLayout();
+    if (L.cols === r.cols && L.rows === r.rows) { paintAscii(r.canvas, L, r.scale, true); return; }
+    // The grid size changed mid-recording (Width slider): fit the new frame inside the fixed canvas
+    var sc = r.scratch || (r.scratch = document.createElement('canvas'));
+    var s2 = Math.min(1, 1920 / L.W, 1920 / L.H);
+    sc.width = Math.ceil(L.W * s2); sc.height = Math.ceil(L.H * s2);
+    paintAscii(sc, L, s2, true);
+    var c = r.ctx;
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = state.inverted ? '#000000' : '#ffffff';
+    c.fillRect(0, 0, r.canvas.width, r.canvas.height);
+    var f = Math.min(r.canvas.width / sc.width, r.canvas.height / sc.height);
+    c.drawImage(sc, (r.canvas.width - sc.width * f) / 2, (r.canvas.height - sc.height * f) / 2, sc.width * f, sc.height * f);
+  }
+
+  function startRecording() {
+    var m = media;
+    if (!m || (m.kind !== 'video' && m.kind !== 'webcam') || rec) return;
+    var mime = pickMime();
+    if (!mime) {
+      setRecStatus('This browser cannot record WebM video. Try a current Chrome, Edge or Firefox.', 'warn');
+      return;
+    }
+    if (m.kind === 'webcam' && m.frozen) el.captureBtn.click();   // go back to live first
+    if (!state.text) return;
+
+    var L = asciiLayout();
+    var scale = Math.min(1, 1920 / L.W, 1920 / L.H);              // keeps big grids within encoder limits
+    var cvs = document.createElement('canvas');
+    cvs.width = Math.ceil(L.W * scale / 2) * 2;                   // even sizes suit video encoders
+    cvs.height = Math.ceil(L.H * scale / 2) * 2;
+    var r = {
+      canvas: cvs, ctx: cvs.getContext('2d'), scale: scale, cols: L.cols, rows: L.rows,
+      chunks: [], name: baseName(), t0: performance.now(), vid: m.kind === 'video' ? m.el : null,
+      stopping: false, done: false, timer: 0, scratch: null, stream: null, mr: null, onEnded: null
+    };
+    try {
+      paintAscii(cvs, L, scale, true);                            // first frame, so the stream starts with content
+      r.stream = cvs.captureStream(30);
+      r.mr = new MediaRecorder(r.stream, { mimeType: mime, videoBitsPerSecond: 8000000 });
+    } catch (err) {
+      setRecStatus('Video recording could not be started in this browser.', 'warn');
+      return;
+    }
+
+    r.mr.ondataavailable = function (e) { if (e.data && e.data.size) r.chunks.push(e.data); };
+    r.mr.onerror = function () { setRecStatus('Recording failed.', 'warn'); stopRecording(); };
+    r.finish = function () {
+      if (r.done) return;
+      r.done = true;
+      clearInterval(r.timer);
+      r.stream.getTracks().forEach(function (t) { t.stop(); });
+      if (r.vid) { r.vid.removeEventListener('ended', r.onEnded); r.vid.loop = el.loop.checked; }
+      if (rec === r) rec = null;
+      var blob = new Blob(r.chunks, { type: 'video/webm' });
+      if (blob.size > 0) {
+        saveBlob(blob, 'video/webm', r.name + '-ascii.webm');
+        setRecStatus('Saved ' + r.name + '-ascii.webm', '');
+      } else {
+        setRecStatus('Nothing was recorded.', 'warn');
+      }
+      el.recordBtn.disabled = false;
+      el.recProgress.hidden = true;
+      updateMediaUI();
+    };
+    r.mr.onstop = r.finish;
+
+    rec = r;
+    recordFrame();
+    el.recordBtn.disabled = false;
+
+    if (r.vid) {
+      // Full loop: rewind, play once without looping, and stop when the clip ends
+      r.vid.loop = false;
+      r.onEnded = function () { setTimeout(function () { if (rec === r) stopRecording(); }, 150); };
+      r.vid.addEventListener('ended', r.onEnded);
+      var begin = function () {
+        r.vid.removeEventListener('seeked', begin);
+        if (rec !== r || r.stopping) return;
+        r.t0 = performance.now();
+        r.mr.start(250);
+        resumePlayback();
+        r.timer = setInterval(updateRecUI, 250);
+        updateRecUI();
+      };
+      if (r.vid.currentTime > 0.05) { r.vid.addEventListener('seeked', begin); r.vid.currentTime = 0; }
+      else begin();
+    } else {
+      r.mr.start(250);
+      r.timer = setInterval(updateRecUI, 250);
+      updateRecUI();
+    }
+    updateMediaUI();
+  }
+
+  function stopRecording() {
+    var r = rec;
+    if (!r || r.stopping) return;
+    r.stopping = true;
+    el.recordBtn.disabled = true;
+    if (!r.mr || r.mr.state === 'inactive') { r.finish(); return; }
+    try { r.mr.stop(); } catch (err) { r.finish(); }
+  }
+
+  /* ---------- Output actions ---------- */
+  function flash(btn, label, original) {
+    btn.textContent = label;
+    clearTimeout(btn._t);
+    btn._t = setTimeout(function () { btn.textContent = original; }, 1600);
+  }
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed'; ta.style.top = '-1000px';
+    document.body.appendChild(ta);
+    ta.select();
+    var ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    document.body.removeChild(ta);
+    return ok;
+  }
+
+  function baseName() {
+    return state.name.replace(/\.[^.]+$/, '').replace(/[^\w\-]+/g, '_') || 'ascii';
+  }
+
+  function saveBlob(content, type, filename) {
+    var blob = new Blob([content], { type: type });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+  }
+
+  // Copy and .txt always export the clean plain-text art, whatever the color mode
+  el.copyBtn.addEventListener('click', function () {
+    var label = 'Copy to clipboard';
+    var text = state.text;
+    if (!text) return;
+    if (navigator.clipboard && window.isSecureContext) {
+      navigator.clipboard.writeText(text).then(
+        function () { flash(el.copyBtn, 'Copied!', label); },
+        function () { flash(el.copyBtn, fallbackCopy(text) ? 'Copied!' : 'Copy failed', label); }
+      );
+    } else {
+      flash(el.copyBtn, fallbackCopy(text) ? 'Copied!' : 'Copy failed', label);
+    }
+  });
+
+  el.downloadBtn.addEventListener('click', function () {
+    if (!state.text) return;
+    saveBlob(state.text + '\n', 'text/plain;charset=utf-8', baseName() + '-ascii.txt');
+    flash(el.downloadBtn, 'Downloaded!', 'Download .txt');
+  });
+
+  // Standalone HTML page that keeps the colors and the matching background
+  function buildHtmlDocument() {
+    var bg = state.inverted ? '#000000' : '#ffffff';
+    var fg = state.inverted ? '#ffffff' : '#000000';
+    var body = state.html !== null ? state.html : escapeHtml(state.text);
+    var size = parseFloat(getComputedStyle(el.out).fontSize) || el.fontSize.value;
+    return '<!DOCTYPE html>\n' +
+      '<html lang="en">\n<head>\n' +
+      '<meta charset="utf-8">\n' +
+      '<meta name="viewport" content="width=device-width, initial-scale=1">\n' +
+      '<title>' + escapeHtml(baseName()) + ' (ASCII art)</title>\n' +
+      '<style>\n' +
+      '  html, body { margin: 0; background: ' + bg + '; }\n' +
+      '  pre {\n' +
+      '    margin: 0; padding: 16px; overflow: auto;\n' +
+      '    font-family: "Courier New", Consolas, "Liberation Mono", monospace;\n' +
+      '    font-size: ' + size + 'px; line-height: 0.9; letter-spacing: 0;\n' +
+      '    white-space: pre; color: ' + fg + '; background: ' + bg + ';\n' +
+      '  }\n' +
+      '</style>\n</head>\n<body>\n' +
+      '<pre>' + body + '</pre>\n' +
+      '</body>\n</html>\n';
+  }
+
+  el.downloadHtmlBtn.addEventListener('click', function () {
+    if (!state.text) return;
+    var suffix = state.html !== null ? '-ascii-color.html' : '-ascii.html';
+    saveBlob(buildHtmlDocument(), 'text/html;charset=utf-8', baseName() + suffix);
+    flash(el.downloadHtmlBtn, 'Downloaded!', 'Download .html');
+  });
+
+  // Canvas rendering shared by the PNG and WebM exports. Every character sits on a grid of the
+  // measured glyph width, with the same line-height ratio as the on-screen preview, so the
+  // proportions match the screen. The size slider and Auto-fit do not affect it.
+  var layoutCache = null;
+  function asciiLayout() {
+    var fam = getComputedStyle(el.out).fontFamily;
+    if (!layoutCache || layoutCache.fam !== fam) {
+      var m = document.createElement('canvas').getContext('2d');
+      m.font = '16px ' + fam;
+      layoutCache = { fam: fam, cw: m.measureText('M').width };   // exact glyph advance at 16px
+    }
+    var size = 16, pad = 16, cw = layoutCache.cw, lh = size * lineHeightEm;
+    return {
+      fam: fam, size: size, pad: pad, cw: cw, lh: lh, cols: state.cols, rows: state.rows,
+      W: state.cols * cw + pad * 2, H: state.rows * lh + pad * 2
+    };
+  }
+
+  // Paints state.text (with state.colors in the color modes) onto cvs, which the caller has sized.
+  // runs=false draws one glyph at a time (exact grid, used for PNG); runs=true draws runs of
+  // same-colored text as strings (much faster, used for video).
+  function paintAscii(cvs, L, scale, runs) {
+    var c = cvs.getContext('2d');
+    var bg = state.inverted ? '#000000' : '#ffffff';
+    var fg = state.inverted ? '#ffffff' : '#000000';
+    c.setTransform(1, 0, 0, 1, 0, 0);
+    c.fillStyle = bg;
+    c.fillRect(0, 0, cvs.width, cvs.height);
+    c.setTransform(scale, 0, 0, scale, 0, 0);
+    c.font = L.size + 'px ' + L.fam;
+    c.textAlign = 'left';
+    c.textBaseline = 'middle';
+    if ('fontKerning' in c) c.fontKerning = 'none';
+
+    var lines = state.text.split('\n');
+    var colors = state.colors, cols = L.cols;
+    var lastFill = null, run = '', runCol = -1, runX = 0, yy = 0;
+
+    function fill(col) { if (col !== lastFill) { c.fillStyle = col; lastFill = col; } }
+    function flushRun() {
+      var str = run.replace(/ +$/, '');
+      if (str) {
+        fill(runCol >= 0 ? '#' + hex6(runCol) : fg);
+        c.fillText(str, L.pad + runX * L.cw, yy);
+      }
+      run = '';
+    }
+
+    for (var y = 0; y < lines.length; y++) {
+      yy = L.pad + y * L.lh + L.lh / 2;
+      if (runs && !colors) {                       // monochrome video: one string per line
+        var whole = lines[y].replace(/ +$/, '');
+        if (whole) { fill(fg); c.fillText(whole, L.pad, yy); }
+        continue;
+      }
+      var cells = Array.from(lines[y]);
+      run = '';
+      for (var x = 0; x < cells.length; x++) {
+        var ch = cells[x];
+        var packed = colors ? colors[y * cols + x] : -1;
+        if (!runs) {
+          if (ch === ' ') continue;
+          fill(packed >= 0 ? '#' + hex6(packed) : fg);
+          c.fillText(ch, L.pad + x * L.cw, yy);
+        } else {
+          if (ch === ' ') { if (run) run += ' '; continue; }
+          if (run && packed !== runCol) flushRun();
+          if (!run) { runCol = packed; runX = x; }
+          run += ch;
+        }
+      }
+      if (runs) flushRun();
+    }
+  }
+
+  function exportPng() {
+    var L = asciiLayout();
+    var scale = Math.min(2, 16000 / L.W, 16000 / L.H);   // 2x for sharpness, within canvas limits
+    var cvs = document.createElement('canvas');
+    cvs.width = Math.ceil(L.W * scale);
+    cvs.height = Math.ceil(L.H * scale);
+    paintAscii(cvs, L, scale, false);
+
+    cvs.toBlob(function (blob) {
+      if (!blob) { flash(el.downloadPngBtn, 'PNG failed', 'Download .png'); return; }
+      saveBlob(blob, 'image/png', baseName() + '-ascii.png');
+      flash(el.downloadPngBtn, 'Downloaded!', 'Download .png');
+    }, 'image/png');
+  }
+
+  el.downloadPngBtn.addEventListener('click', function () {
+    if (!state.text) return;
+    exportPng();
+  });
+
+  /* ---------- Controls ---------- */
+  function syncReadouts() {
+    el.widthOut.textContent = el.width.value + ' chars';
+    el.contrastOut.textContent = parseFloat(el.contrast.value).toFixed(2);
+    var b = parseInt(el.brightness.value, 10);
+    el.brightnessOut.textContent = (b > 0 ? '+' : '') + b;
+    el.colorHint.textContent = MODE_INFO[el.colorMode.value].hint;
+    el.saturationOut.textContent = el.saturation.value + '%';
+    var ev = parseInt(el.edge.value, 10);
+    el.edgeOut.textContent = ev === 0 ? 'Off' : ev + '%';
+    el.edgeChars.disabled = ev === 0;
+    el.saturation.disabled = el.colorMode.value === 'mono';
+    var isMono = el.colorMode.value === 'mono';
+    el.brushImage.disabled = isMono;                       // monochrome edits use black or white ink
+    el.brushColor.disabled = isMono || el.brushImage.checked;
+  }
+
+  ['width', 'contrast', 'brightness', 'saturation', 'edge'].forEach(function (id) {
+    el[id].addEventListener('input', function () { syncReadouts(); schedule(); });
+  });
+  el.colorMode.addEventListener('change', function () { syncReadouts(); schedule(); });
+  function syncCharset() {
+    el.customWrap.hidden = el.charset.value !== 'custom';
+    schedule();
+  }
+  el.charset.addEventListener('change', syncCharset);
+  el.customRamp.addEventListener('input', schedule);
+  el.dither.addEventListener('change', schedule);
+  el.edgeChars.addEventListener('change', schedule);
+  el.mirror.addEventListener('change', schedule);
+
+  /* ---------- Webcam and playback controls ---------- */
+  el.camBtn.addEventListener('click', startWebcam);
+  el.stopCamBtn.addEventListener('click', stopWebcam);
+
+  // Capture freezes the current frame (sliders and exports then work on it); pressing again resumes live
+  el.captureBtn.addEventListener('click', function () {
+    var m = media;
+    if (!m || m.kind !== 'webcam') return;
+    if (!m.frozen) {
+      if (!m.el.videoWidth) return;
+      state.src = snapshotCanvas(m.el, m.el.videoWidth, m.el.videoHeight);
+      m.frozen = true; m.playing = false;
+      stopLoop();
+      schedule();
+    } else {
+      state.src = m.el;
+      m.frozen = false; m.playing = true;
+      startLoop();
+    }
+    updateMediaUI();
+  });
+
+  el.playBtn.addEventListener('click', function () {
+    if (!media) return;
+    if (media.playing) pausePlayback(); else resumePlayback();
+  });
+
+  el.scrub.addEventListener('input', function () {
+    if (!media || media.kind !== 'video') return;
+    var d = media.el.duration;
+    if (!isFinite(d) || d <= 0) return;
+    media.el.currentTime = (el.scrub.value / 1000) * d;   // 'seeked' redraws the frame when paused
+    el.timeLabel.textContent = fmtTime(media.el.currentTime) + ' / ' + fmtTime(d);
+  });
+
+  el.loop.addEventListener('change', function () {
+    if (media && media.kind === 'video') media.el.loop = el.loop.checked;
+  });
+
+  // Make sure the camera light goes off when the page is closed or navigated away
+  window.addEventListener('pagehide', clearMedia);
+  el.invert.addEventListener('change', schedule);
+
+  el.resetTone.addEventListener('click', function () {
+    el.contrast.value = 1; el.brightness.value = 0; el.saturation.value = 100;
+    syncReadouts(); schedule();
+  });
+
+  /* ---------- Text size and Auto-fit ---------- */
+  // Real size of one character cell on screen, measured from the rendered text itself
+  function cellMetrics() {
+    if (!state.cols || !state.rows) return null;
+    var rg = document.createRange();
+    rg.selectNodeContents(el.out);
+    var r = rg.getBoundingClientRect();
+    if (!r.width || !r.height) return null;
+    return { left: r.left, top: r.top, cw: r.width / state.cols, lh: r.height / state.rows };
+  }
+
+  // Sets the font size so the art spans the full width of the preview with no sideways scrolling.
+  // It measures the real glyph width and re-checks, because a scrollbar can appear or vanish.
+  function applyAutoFit() {
+    if (!el.autofit.checked || !state.cols) return;
+    var cs = getComputedStyle(el.out);
+    var padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    var size = parseFloat(cs.fontSize) || 8;
+    for (var i = 0; i < 4; i++) {
+      var avail = el.out.clientWidth - padX;
+      var m = cellMetrics();
+      if (avail <= 0 || !m) break;
+      var next = size * avail / (m.cw * state.cols);
+      next = Math.max(2, Math.min(48, Math.floor(next * 20) / 20));   // 0.05px steps, rounded down
+      if (Math.abs(next - size) < 0.03) break;
+      size = next;
+      el.out.style.fontSize = size + 'px';
+    }
+    fitCols = state.cols;
+    fitDirty = false;
+    el.fontSize.value = size;      // the disabled slider just mirrors the fitted size
+  }
+
+  el.fontSize.addEventListener('input', function () {
+    manualSize = parseFloat(el.fontSize.value);
+    el.out.style.fontSize = manualSize + 'px';
+  });
+
+  el.autofit.addEventListener('change', function () {
+    if (el.autofit.checked) {
+      manualSize = parseFloat(el.fontSize.value);
+      el.fontSize.disabled = true;
+      applyAutoFit();
+    } else {
+      el.fontSize.disabled = false;
+      el.fontSize.value = manualSize;
+      el.out.style.fontSize = manualSize + 'px';
+    }
+  });
+
+  var fitQueued = false;
+  function queueFit() {
+    if (fitQueued) return;
+    fitQueued = true;
+    requestAnimationFrame(function () { fitQueued = false; applyAutoFit(); });
+  }
+  if (window.ResizeObserver) new ResizeObserver(queueFit).observe(el.stage);
+  window.addEventListener('resize', queueFit);
+
+  /* ---------- Brush and eraser ---------- */
+  // The edit layer stores hand-drawn cells separately from the converted image, so changing
+  // brightness, contrast or playing a video never wipes them. It is keyed to the grid size.
+  function newEdit(cols, rows) {
+    return { cols: cols, rows: rows, ch: new Array(cols * rows), col: new Int32Array(cols * rows).fill(-1), used: false };
+  }
+
+  function updateEditUI() { el.clearEdits.disabled = !(edit && edit.used); }
+
+  function currentTool() {
+    var r = document.querySelector('input[name="tool"]:checked');
+    return r ? r.value : 'off';
+  }
+
+  function brushGlyph() {
+    var a = Array.from(el.brushChar.value);
+    return a.length ? a[0].replace(/\s/, ' ') : '@';
+  }
+
+  // Color for a painted cell: black or white ink in monochrome; in the color modes either the
+  // image's own color under the brush or the picked color, snapped to the palette in the retro modes
+  function brushColorAt(k) {
+    if (!state.colors) return -1;
+    var mode = el.colorMode.value;
+    var packed = el.brushImage.checked ? (state.rgbPacked ? state.rgbPacked[k] : -1)
+                                       : parseInt(el.brushColor.value.slice(1), 16);
+    if (packed < 0) return -1;
+    if (mode === 'full') return packed;
+    return nearest(mode, (packed >> 16) & 255, (packed >> 8) & 255, packed & 255);
+  }
+
+  function stamp(cx, cy, tool) {
+    if (!state.cols) return;
+    if (!edit || edit.cols !== state.cols || edit.rows !== state.rows) edit = newEdit(state.cols, state.rows);
+    var n = parseInt(el.brushSize.value, 10), off = Math.floor((n - 1) / 2);
+    var glyph = tool === 'eraser' ? ' ' : brushGlyph();
+    for (var dy = 0; dy < n; dy++) {
+      for (var dx = 0; dx < n; dx++) {
+        var xx = cx - off + dx, yy = cy - off + dy;
+        if (xx < 0 || yy < 0 || xx >= edit.cols || yy >= edit.rows) continue;
+        var k = yy * edit.cols + xx;
+        edit.ch[k] = glyph;                                  // the eraser stores a blank space
+        edit.col[k] = tool === 'eraser' ? -1 : brushColorAt(k);
+      }
+    }
+    edit.used = true;
+    updateEditUI();
+  }
+
+  // Joins two pointer positions so fast drags leave no gaps (Bresenham)
+  function stampLine(x0, y0, x1, y1, tool) {
+    var dx = Math.abs(x1 - x0), dy = Math.abs(y1 - y0);
+    var sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1, err = dx - dy;
+    for (;;) {
+      stamp(x0, y0, tool);
+      if (x0 === x1 && y0 === y1) break;
+      var e2 = 2 * err;
+      if (e2 > -dy) { err -= dy; x0 += sx; }
+      if (e2 < dx) { err += dx; y0 += sy; }
+    }
+  }
+
+  function cellAt(e, strict) {
+    var m = cellMetrics();
+    if (!m) return null;
+    var x = Math.floor((e.clientX - m.left) / m.cw), y = Math.floor((e.clientY - m.top) / m.lh);
+    var outside = x < 0 || y < 0 || x >= state.cols || y >= state.rows;
+    if (outside && strict) return null;
+    return { x: Math.max(0, Math.min(state.cols - 1, x)), y: Math.max(0, Math.min(state.rows - 1, y)) };
+  }
+
+  el.out.addEventListener('pointerdown', function (e) {
+    var tool = currentTool();
+    if (tool === 'off' || e.button !== 0) return;
+    var c = cellAt(e, true);
+    if (!c) return;
+    e.preventDefault();
+    try { el.out.setPointerCapture(e.pointerId); } catch (err) { /* not essential */ }
+    painting = c;
+    stamp(c.x, c.y, tool);
+    schedule();
+  });
+
+  el.out.addEventListener('pointermove', function (e) {
+    if (!painting) return;
+    var c = cellAt(e, false);
+    if (!c || (c.x === painting.x && c.y === painting.y)) return;
+    stampLine(painting.x, painting.y, c.x, c.y, currentTool());
+    painting = c;
+    schedule();
+  });
+
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(function (name) {
+    el.out.addEventListener(name, function () { painting = null; });
+  });
+
+  document.querySelectorAll('input[name="tool"]').forEach(function (r) {
+    r.addEventListener('change', function () { el.stage.dataset.tool = currentTool(); });
+  });
+
+  el.brushImage.addEventListener('change', syncReadouts);
+
+  el.clearEdits.addEventListener('click', function () {
+    edit = null;
+    updateEditUI();
+    schedule();
+  });
+
+  el.recordBtn.addEventListener('click', function () {
+    if (rec) stopRecording(); else startRecording();
+  });
+
+  /* ---------- Dropzone ---------- */
+  el.dropzone.addEventListener('click', function () { el.fileInput.click(); });
+  el.dropzone.addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.fileInput.click(); }
+  });
+  el.fileInput.addEventListener('change', function () {
+    loadFile(el.fileInput.files[0]);
+    el.fileInput.value = ''; // lets the same file be chosen again
+  });
+
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    el.dropzone.addEventListener(ev, function (e) {
+      e.preventDefault();
+      el.dropzone.classList.add('over');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    el.dropzone.addEventListener(ev, function (e) {
+      e.preventDefault();
+      el.dropzone.classList.remove('over');
+    });
+  });
+  el.dropzone.addEventListener('drop', function (e) {
+    var files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length) loadFile(files[0]);
+  });
+
+  // Stop the browser navigating to a file that is dropped outside the dropzone
+  window.addEventListener('dragover', function (e) { e.preventDefault(); });
+  window.addEventListener('drop', function (e) { e.preventDefault(); });
+
+  /* ---------- Start ---------- */
+  syncReadouts();
+  el.customWrap.hidden = el.charset.value !== 'custom';
+  measureCellRatio();
+  makeSample();
+  // Re-measure once fonts settle, in case a fallback font changed the glyph width
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(function () { measureCellRatio(); schedule(); });
+  }
+})();
+</script>
+</body>
+</html>
