@@ -3,326 +3,509 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Image to ASCII</title>
+<title>Pixel ASCII Studio</title>
 <style>
   :root {
-    --bg: #e8ebed;
-    --panel: #f6f7f8;
-    --ink: #181b1e;
-    --muted: #5d676f;
-    --line: #c5ccd1;
-    --accent: #2c5f8e;
-    --accent-ink: #ffffff;
-    --focus: #e08a00;
-    --radius: 6px;
+    --bg: #161826;
+    --card: #1f2336;
+    --edge: #343a59;
+    --edge-hi: #4a5180;
+    --deep: #10121e;
+    --ink: #eef0ff;
+    --muted: #98a0c8;
+    --cyan: #4fd1ff;
+    --violet: #9b8cff;
+    --pink: #ff6fb5;
+    --lime: #6df26d;
+    --orange: #ff9d3c;
+    --yellow: #ffe14a;
+    --red: #ff5a4d;
+    --focus: #ffe14a;
+    --ui: "Avenir Next", "Nunito", "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
   }
   * { box-sizing: border-box; }
-  html, body { margin: 0; }
-  body {
-    background: var(--bg);
-    color: var(--ink);
-    font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-    min-height: 100vh;
-  }
-  header { padding: 22px 24px 6px; }
-  h1 {
-    margin: 0;
-    font: 600 28px/1.1 Georgia, "Iowan Old Style", "Palatino Linotype", serif;
-    letter-spacing: -0.01em;
-  }
-  header p { margin: 6px 0 0; color: var(--muted); max-width: 60ch; }
-
-  main {
-    display: grid;
-    grid-template-columns: 320px minmax(0, 1fr);
-    gap: 18px;
-    padding: 16px 24px 28px;
-    align-items: start;
-  }
-  @media (max-width: 860px) {
-    main { grid-template-columns: 1fr; padding: 12px 14px 24px; }
-    header { padding: 18px 14px 4px; }
-  }
-
-  .panel {
-    background: var(--panel);
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    padding: 14px;
-  }
-  .controls { display: flex; flex-direction: column; gap: 16px; }
-
-  /* Dropzone */
-  .dropzone {
-    display: flex; gap: 12px; align-items: center;
-    padding: 12px;
-    border: 2px dashed var(--line);
-    border-radius: var(--radius);
-    background: #fff;
-    cursor: pointer;
-    transition: border-color .15s, background-color .15s;
-  }
-  .dropzone:hover { border-color: var(--accent); }
-  .dropzone.over { border-color: var(--accent); background: #e6eff7; border-style: solid; }
-  .dropzone img {
-    width: 72px; height: 72px; object-fit: cover;
-    border-radius: 4px; background: #ddd; flex: none;
-  }
-  .dz-text strong { display: block; font-weight: 600; }
-  .dz-text span { color: var(--muted); font-size: 13px; word-break: break-all; }
-  .error { color: #a3261c; font-size: 13px; margin: 6px 0 0; min-height: 1em; }
-
-  /* Fields */
-  .field label, .field .label { display: flex; justify-content: space-between; font-weight: 600; margin-bottom: 4px; }
-  .field output { font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums; }
-  input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; }
-  select {
-    width: 100%; padding: 8px 10px; font: inherit; color: inherit;
-    background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
-  }
   [hidden] { display: none !important; }
-  input[type=text] {
-    width: 100%; margin-top: 8px; padding: 8px 10px;
-    font: 15px/1.3 "Courier New", Consolas, "Liberation Mono", monospace; color: inherit;
-    background: #fff; border: 1px solid var(--line); border-radius: var(--radius);
-  }
-  .check { display: flex; align-items: center; gap: 8px; font-weight: 600; cursor: pointer; }
-  .check input { width: 18px; height: 18px; accent-color: var(--accent); margin: 0; }
-  .field label.check, .mediabar label.check, .playback label.check { justify-content: flex-start; margin-bottom: 0; }
-  .check.small { font-weight: 500; font-size: 13px; }
-  .check.small input { width: 15px; height: 15px; }
-  button.small { padding: 6px 10px; font-size: 13px; }
-  button:disabled { opacity: .5; cursor: default; }
-  input:disabled { opacity: .5; }
-  .mediabar, .playback { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px; }
-  .playback input[type=range] { flex: 1; width: auto; min-width: 90px; }
-  #mediaHost { position: fixed; right: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0.01; pointer-events: none; }
-  .hint { color: var(--muted); font-size: 13px; margin: 3px 0 0; }
-
-  button {
-    font: inherit; font-weight: 600; cursor: pointer;
-    padding: 9px 14px; border-radius: var(--radius);
-    border: 1px solid var(--line); background: #fff; color: var(--ink);
-  }
-  button:hover { border-color: var(--accent); }
-  button.primary { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
-  button.primary:hover { filter: brightness(1.1); }
-  button.link {
-    border: 0; background: none; padding: 0; color: var(--accent);
-    text-decoration: underline; font-weight: 500; font-size: 13px;
+  html, body { height: 100%; margin: 0; overflow: hidden; }
+  body {
+    background-color: var(--bg);
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+    background-size: 16px 16px;
+    color: var(--ink);
+    font: 600 13px/1.35 var(--ui);
   }
   :focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .sr { position: absolute; left: -9999px; }
+  canvas#work { display: none; }
+  #mediaHost { position: fixed; right: 0; bottom: 0; width: 1px; height: 1px; overflow: hidden; opacity: 0.01; pointer-events: none; }
 
-  /* Output */
-  .result { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
-  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-  .toolbar .grow { flex: 1; min-width: 160px; color: var(--muted); font-size: 13px; }
-  .zoom { display: flex; align-items: center; gap: 12px; font-size: 13px; color: var(--muted); }
-  .zoom label { display: flex; align-items: center; gap: 8px; }
-  .zoom input[type=range] { width: 110px; }
+  .shell { height: 100vh; height: 100dvh; display: grid; grid-template-rows: auto auto minmax(0, 1fr); }
 
-  /* Draw tools */
-  .tools { padding: 8px 10px; background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); }
-  .tools .tlabel { font-size: 13px; font-weight: 600; color: var(--muted); }
-  .tools label.mini { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); }
-  .tools input[type=text] { width: 3.4em; margin-top: 0; padding: 5px 6px; text-align: center; }
-  .tools select { width: auto; padding: 5px 8px; font-size: 13px; }
-  .tools input[type=color] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
-  .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: #fff; }
-  .seg label { position: relative; margin: 0; }
-  .seg input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .seg span { display: block; padding: 5px 12px; font-size: 13px; font-weight: 600; color: var(--ink); cursor: pointer; }
-  .seg label + label span { border-left: 1px solid var(--line); }
-  .seg input:checked + span { background: var(--accent); color: var(--accent-ink); }
-  .seg input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: -3px; }
-  .stage[data-tool="brush"] pre#out, .stage[data-tool="eraser"] pre#out {
-    cursor: crosshair; user-select: none; -webkit-user-select: none; touch-action: none;
+  /* ---------- Top header: title + swatch bar ---------- */
+  .topbar { display: flex; align-items: stretch; gap: 12px; padding: 10px 14px 6px; min-width: 0; }
+  .brand { display: flex; align-items: center; gap: 10px; flex: none; }
+  .logo {
+    width: 30px; height: 30px; border-radius: 7px; border: 2px solid #0b0c14;
+    background:
+      linear-gradient(90deg, transparent 45%, rgba(255,255,255,.55) 45% 55%, transparent 55%),
+      linear-gradient(transparent 45%, rgba(255,255,255,.55) 45% 55%, transparent 55%),
+      linear-gradient(135deg, #7b6cff, #35c6ff);
+    box-shadow: inset 2px 2px 0 rgba(255,255,255,.35), 0 3px 0 #0b0c14;
   }
+  .title { font: 800 15px/1.1 var(--mono); letter-spacing: .1em; text-transform: uppercase; text-shadow: 2px 2px 0 #0b0c14; }
 
-  /* Recording badge */
-  .rec-status { font-size: 13px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: #e3ebf2; color: var(--ink); }
-  .rec-status.live { background: #fde8e6; color: #a3261c; }
-  .rec-status.live::before {
-    content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px;
-    border-radius: 50%; background: #d92d20; animation: blink 1s steps(2) infinite;
+  .swatch-group {
+    flex: 1 1 0; min-width: 0; display: flex; gap: 6px; padding: 5px;
+    background: rgba(8, 9, 18, .55); border: 2px solid #252a47; border-radius: 14px;
   }
-  .rec-status.warn { background: #fff1cf; color: #6b4300; font-weight: 500; }
-  #recProgress { width: 90px; height: 8px; accent-color: #d92d20; }
+  .group-label {
+    flex: none; display: grid; place-items: center; text-align: center; padding: 0 9px;
+    font: 800 10px/1.2 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted);
+    background: var(--card); border: 2px solid var(--edge); border-radius: 10px;
+  }
+  button.swatch {
+    --glow: #ffffff; --fg: #10121e;
+    flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+    padding: 5px 3px 4px; border: 2px solid #0b0c14; border-radius: 10px; cursor: pointer;
+    font: 800 9.5px/1.05 var(--ui); letter-spacing: .04em; text-transform: uppercase; text-align: center; color: var(--fg);
+    box-shadow: inset 2px 2px 0 rgba(255,255,255,.45), inset -2px -2px 0 rgba(0,0,0,.28), 0 3px 0 #0b0c14;
+    transition: transform .1s, box-shadow .15s, filter .15s;
+  }
+  button.swatch:hover { filter: brightness(1.08); transform: translateY(-1px); }
+  button.swatch:active { transform: translateY(2px); }
+  button.swatch.active {
+    transform: translateY(-2px);
+    box-shadow: 0 0 0 3px #fff, 0 0 20px 4px var(--glow), 0 3px 0 #0b0c14;
+  }
+  .sw-label { display: block; max-width: 100%; }
+  .sw-mono   { background: #f1f2f8; --glow: #ffffff; }
+  .sw-full   { background: #19e6cf; --glow: #19e6cf; }
+  .sw-256    { background: #ff9d3c; --glow: #ff9d3c; }
+  .sw-16     { background: #ff5f8f; --glow: #ff5f8f; }
+  .sw-ascii  { background: #ffe14a; --glow: #ffe14a; }
+  .sw-braille{ background: #3b4bff; --fg: #fff; --glow: #6f7dff; }
+  .sw-half   { background: #4ceb4c; --glow: #4ceb4c; }
+  .sw-shape  { background: #a14bff; --fg: #fff; --glow: #c28bff; }
+
+  .ico { flex: none; width: 36px; height: 26px; border: 2px solid #10121e; border-radius: 5px; image-rendering: pixelated; display: grid; place-items: center; }
+  .ico-mono { background: conic-gradient(#10121e 25%, #fff 0 50%, #10121e 0 75%, #fff 0) 0 0 / 8px 8px; }
+  .ico-full { width: 28px; border-radius: 50%; background: radial-gradient(circle, #fff 0 20%, transparent 22%), conic-gradient(#ff3b3b, #ffe14a, #4dff7a, #35e0ff, #4d5bff, #ff4dd2, #ff3b3b); }
+  .ico-256 {
+    background:
+      linear-gradient(90deg, #ff4d4d 25%, #ffb02e 0 50%, #4dff7a 0 75%, #4d7bff 0) 0 0 / 100% 33.4% no-repeat,
+      linear-gradient(90deg, #b24dff 25%, #ff4dd2 0 50%, #4dfff0 0 75%, #e8ff4d 0) 0 50% / 100% 33.4% no-repeat,
+      linear-gradient(90deg, #222 25%, #666 0 50%, #aaa 0 75%, #fff 0) 0 100% / 100% 33.4% no-repeat;
+  }
+  .ico-16 {
+    background:
+      linear-gradient(90deg, #000 12.5%, #a00 0 25%, #0a0 0 37.5%, #a50 0 50%, #00a 0 62.5%, #a0a 0 75%, #0aa 0 87.5%, #aaa 0) 0 0 / 100% 50% no-repeat,
+      linear-gradient(90deg, #555 12.5%, #f55 0 25%, #5f5 0 37.5%, #ff5 0 50%, #55f 0 62.5%, #f5f 0 75%, #5ff 0 87.5%, #fff 0) 0 100% / 100% 50% no-repeat;
+  }
+  .ico-ascii { background: #10121e; color: #ffe14a; font: 800 11px/1 var(--mono); }
+  .ico-ascii::after { content: "@#*:"; }
+  .ico-braille { width: 22px; background: #10121e radial-gradient(circle, #fff 0 1.6px, transparent 2.2px) 0 0 / 9px 6.4px; }
+  .ico-half { width: 26px; background: linear-gradient(#ff6fb5 50%, #4fd1ff 50%); }
+  .ico-shape { background: #10121e; color: #fff; font: 800 12px/1 var(--mono); }
+  .ico-shape::after { content: "/\\|"; }
+
+  /* ---------- Sub-bar: engine hint, character set ---------- */
+  .subbar { display: flex; align-items: center; gap: 12px; padding: 0 14px 6px; height: 40px; min-width: 0; }
+  .hintline { flex: 1 1 0; min-width: 0; color: var(--muted); font: 600 12px/1.3 var(--ui); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ascii-only, .shape-only { display: none; align-items: center; gap: 8px; flex: none; }
+  body[data-engine="ascii"] .ascii-only { display: flex; }
+  body[data-engine="shape"] .shape-only { display: flex; }
+  .sub-label { font: 800 10px/1 var(--ui); letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  select.dark {
+    background: var(--deep); color: var(--ink); border: 2px solid var(--edge); border-radius: 8px;
+    padding: 5px 8px; font: 700 12px var(--ui); max-width: 230px;
+  }
+  select:disabled, input:disabled { opacity: .45; }
+  .custom-wrap input {
+    width: 150px; background: var(--deep); color: var(--ink); border: 2px solid var(--edge); border-radius: 8px;
+    padding: 5px 8px; font: 700 13px var(--mono);
+  }
+  .note { color: var(--muted); font: 600 11px var(--ui); max-width: 210px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* ---------- Workspace ---------- */
+  .workspace {
+    display: grid; grid-template-columns: clamp(300px, 24vw, 340px) minmax(0, 1fr); gap: 14px;
+    padding: 0 14px 14px; min-height: 0; min-width: 0;
+  }
+  .side { display: flex; flex-direction: column; gap: 10px; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge-hi) transparent; padding-right: 2px; }
+  .main { display: flex; flex-direction: column; gap: 8px; min-height: 0; min-width: 0; }
+
+  .card {
+    position: relative; flex: none; padding: 10px 12px 11px; background: var(--card);
+    border: 2px solid var(--edge); border-radius: 12px;
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.03), 0 8px 18px rgba(0,0,0,.35);
+  }
+  .card::before { content: ""; position: absolute; left: 6px; top: 4px; width: 7px; height: 3px; background: rgba(255,255,255,.35); border-radius: 1px; }
+  .card h2 {
+    margin: 0 0 8px; display: flex; align-items: center; gap: 7px;
+    font: 800 11px/1 var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--muted);
+  }
+  .card h2::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c, var(--cyan)); box-shadow: 0 0 8px var(--c, var(--cyan)); }
+  .card h2 .btn { margin-left: auto; }
+  #cardSource { --c: var(--cyan); }
+  #cardTone { --c: var(--violet); }
+  #cardAesthetic { --c: var(--pink); }
+
+  /* ---------- Buttons ---------- */
+  .btn, .ptoggle span {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer;
+    font: 800 12px/1 var(--ui); letter-spacing: .06em; text-transform: uppercase; color: var(--ink);
+    padding: 8px 12px; background: #2a2f4d; border: 2px solid var(--edge-hi); border-radius: 10px;
+    box-shadow: inset 2px 2px 0 rgba(255,255,255,.08), 0 3px 0 #0b0c14;
+    transition: transform .08s, filter .15s, background .15s;
+  }
+  .btn:hover, .ptoggle:hover span { filter: brightness(1.15); }
+  .btn:active { transform: translateY(2px); box-shadow: inset 2px 2px 0 rgba(255,255,255,.08), 0 1px 0 #0b0c14; }
+  .btn.small, .ptoggle.small span { padding: 5px 9px; font-size: 10.5px; border-radius: 8px; box-shadow: inset 1px 1px 0 rgba(255,255,255,.08), 0 2px 0 #0b0c14; }
+  .btn.primary { background: linear-gradient(#7a6cff, #5b4fe0); border-color: #a79dff; }
+  .btn.exp { border-color: var(--c); }
+  .btn.exp::before { content: ""; width: 8px; height: 8px; border-radius: 2px; background: var(--c); box-shadow: 0 0 8px var(--c); }
+  .btn.exp:hover { background: color-mix(in srgb, var(--c) 22%, #2a2f4d); }
+  .c-txt { --c: #4fd1ff; } .c-html { --c: #ff9d3c; } .c-png { --c: #6df26d; } .c-webm { --c: #ff6fb5; }
+  .btn:disabled { opacity: .4; cursor: default; filter: none; transform: none; }
+  .ptoggle { position: relative; display: inline-flex; cursor: pointer; }
+  .ptoggle input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .ptoggle input:checked + span { background: var(--cyan); border-color: #bff0ff; color: #0b0c14; box-shadow: 0 0 14px rgba(79,209,255,.55), 0 3px 0 #0b0c14; }
+  .ptoggle input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .ptoggle input:disabled + span { opacity: .45; }
+
+  /* ---------- Card 1: source ---------- */
+  .dropzone {
+    display: flex; gap: 10px; align-items: center; padding: 8px; cursor: pointer;
+    background: var(--deep); border: 2px dashed var(--edge-hi); border-radius: 10px;
+    transition: border-color .15s, background-color .15s;
+  }
+  .dropzone:hover { border-color: var(--cyan); }
+  .dropzone.over { border-color: var(--cyan); border-style: solid; background: #18314a; }
+  .dropzone img { width: 54px; height: 54px; flex: none; object-fit: cover; border-radius: 6px; border: 2px solid var(--edge); background: #0b0c14; image-rendering: pixelated; }
+  .dz-text { min-width: 0; }
+  .dz-text strong { display: block; font: 800 12px/1.25 var(--ui); color: var(--ink); }
+  .dz-text span { display: block; font: 600 11px var(--mono); color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .error { margin: 6px 0 0; color: #ff8f87; font: 700 11px/1.3 var(--ui); }
+  .error:empty { display: none; }
+  .mediabar, .playback { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 8px; }
+  .playback input[type=range] { flex: 1; width: auto; min-width: 70px; }
+  .hint { color: var(--muted); font: 600 11px var(--mono); }
+
+  /* ---------- Card 2: sliders ---------- */
+  .slider { margin-bottom: 7px; }
+  .slider .row { display: flex; align-items: center; justify-content: space-between; margin-bottom: 3px; }
+  .slider label { font: 800 11px/1 var(--ui); letter-spacing: .1em; text-transform: uppercase; }
+  .badge {
+    min-width: 54px; padding: 2px 9px; text-align: center; font: 700 11px/1.3 var(--mono); color: var(--cyan);
+    background: var(--deep); border: 2px solid var(--edge); border-radius: 999px;
+  }
+  input[type=range].rng { -webkit-appearance: none; appearance: none; display: block; width: 100%; height: 20px; margin: 0; background: transparent; --p: 50%; cursor: pointer; }
+  .rng::-webkit-slider-runnable-track {
+    height: 10px; border: 2px solid var(--edge); border-radius: 6px;
+    background: linear-gradient(90deg, #b36bff, #4fd1ff) 0 0 / var(--p) 100% no-repeat, var(--deep);
+  }
+  .rng::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 20px; height: 20px; margin-top: -7px; border-radius: 50%;
+    background: #8f8ae6; border: 3px solid #0b0c14; box-shadow: inset 2px 2px 0 rgba(255,255,255,.5), 0 2px 0 #0b0c14;
+  }
+  .rng::-moz-range-track { height: 6px; border: 2px solid var(--edge); border-radius: 6px; background: var(--deep); }
+  .rng::-moz-range-progress { height: 6px; border-radius: 6px; background: linear-gradient(90deg, #b36bff, #4fd1ff); }
+  .rng::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; background: #8f8ae6; border: 3px solid #0b0c14; }
+  .rng:disabled { opacity: .45; cursor: default; }
+  .chk { display: flex; align-items: center; gap: 8px; margin-top: 2px; font: 700 11px var(--ui); color: var(--muted); cursor: pointer; }
+  .chk input { width: 16px; height: 16px; margin: 0; accent-color: var(--cyan); }
+
+  /* ---------- Card 3: rocker switches ---------- */
+  .rocker-row { display: flex; align-items: center; gap: 8px; }
+  .rocker { position: relative; display: flex; flex: 1; align-items: center; gap: 12px; padding: 4px 0; cursor: pointer; min-width: 0; }
+  .rocker input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .rk { flex: none; display: flex; gap: 2px; width: 62px; height: 28px; padding: 2px; background: #0b0c14; border: 2px solid #0b0c14; border-radius: 9px; }
+  .rk i { position: relative; flex: 1; border-radius: 6px; background: #3a4066; box-shadow: inset 2px 2px 0 rgba(255,255,255,.18), inset -2px -2px 0 rgba(0,0,0,.35); }
+  .rk i::after { content: ""; position: absolute; left: 50%; top: 50%; width: 9px; height: 9px; transform: translate(-50%, -50%); border-radius: 2px; }
+  .rk i:first-child { background: #2d3252; box-shadow: inset 2px 2px 0 rgba(0,0,0,.35); }
+  .rk i:first-child::after { background: #24382b; }
+  .rk i:last-child::after { background: var(--red); box-shadow: 0 0 8px var(--red); }
+  .rocker input:checked + .rk i:first-child { background: #4a5180; box-shadow: inset 2px 2px 0 rgba(255,255,255,.18), inset -2px -2px 0 rgba(0,0,0,.35); }
+  .rocker input:checked + .rk i:first-child::after { background: var(--lime); box-shadow: 0 0 8px var(--lime); }
+  .rocker input:checked + .rk i:last-child { background: #2d3252; box-shadow: inset 2px 2px 0 rgba(0,0,0,.35); }
+  .rocker input:checked + .rk i:last-child::after { background: #4a2c31; box-shadow: none; }
+  .rocker input:focus-visible + .rk { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .rk-text { font: 800 12px/1.15 var(--ui); letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  .rk-text small { display: block; font: 600 10px var(--ui); letter-spacing: 0; text-transform: none; color: var(--muted); }
+
+  /* ---------- Floating pill toolbars ---------- */
+  .pillbar {
+    align-self: center; max-width: 100%; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 8px;
+    padding: 6px 10px; background: linear-gradient(#2e3260, #262a4d); border: 2px solid #5b57b8; border-radius: 999px;
+    box-shadow: 0 0 0 2px #1a1c33, 0 8px 18px rgba(0,0,0,.35);
+  }
+  .tool-seg { display: inline-flex; gap: 4px; }
+  .tool-seg label { position: relative; }
+  .tool-seg input { position: absolute; opacity: 0; inset: 0; width: 100%; height: 100%; margin: 0; cursor: pointer; }
+  .tool-seg span {
+    display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; cursor: pointer;
+    font: 800 11px/1 var(--ui); letter-spacing: .05em; text-transform: uppercase;
+    background: #2a2f4d; border: 2px solid var(--edge-hi); border-radius: 10px; box-shadow: inset 2px 2px 0 rgba(255,255,255,.08), 0 3px 0 #0b0c14;
+  }
+  .tool-seg input:checked + span { background: var(--violet); border-color: #d2caff; color: #0b0c14; box-shadow: 0 0 14px rgba(155,140,255,.6), 0 3px 0 #0b0c14; }
+  .tool-seg input:focus-visible + span { outline: 3px solid var(--focus); outline-offset: 2px; }
+  .brush-opts { display: flex; align-items: center; gap: 5px; }
+  body[data-tool="off"] .brush-opts { display: none; }
+  body[data-tool="eraser"] .brush-only { display: none !important; }
+  .brush-opts label.mini { display: flex; align-items: center; gap: 5px; font: 800 10px var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .mini-in { width: 40px; padding: 4px; text-align: center; background: var(--deep); color: var(--ink); border: 2px solid var(--edge); border-radius: 8px; font: 800 14px var(--mono); }
+  .brush-opts select.dark { padding: 4px 6px; }
+  .brush-opts input[type=color] { width: 32px; height: 28px; padding: 0; border: 2px solid var(--edge); border-radius: 8px; background: var(--deep); cursor: pointer; }
+  .sep { width: 2px; height: 22px; background: #4a4f88; border-radius: 1px; }
+  .zoom { display: flex; align-items: center; gap: 8px; font: 800 10px var(--ui); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+  .zoom input[type=range] { width: 78px; }
+  .bar-label { font: 800 10px var(--ui); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+  .stats { margin-left: auto; padding-left: 6px; max-width: 100%; color: var(--cyan); font: 700 11px var(--mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rec-status { padding: 3px 10px; border-radius: 999px; background: #2a2f4d; color: var(--ink); font: 700 11px var(--ui); }
+  .rec-status.live { background: #4a1f27; color: #ff9a92; }
+  .rec-status.live::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 6px; border-radius: 50%; background: #ff4b3e; animation: blink 1s steps(2) infinite; }
+  .rec-status.warn { background: #4a3a14; color: #ffd37a; font-weight: 600; }
+  #recProgress { width: 80px; height: 8px; accent-color: #ff6fb5; }
   @keyframes blink { 50% { opacity: .25; } }
 
+  /* ---------- Art stage ---------- */
+  .stage-area {
+    flex: 1 1 0; position: relative; min-height: 0; min-width: 0; padding: 10px; overflow: hidden;
+    display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); place-items: center;
+  }
+  .frame {
+    max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 9px;
+    border-radius: 16px; background: linear-gradient(135deg, #7fd8ff, #a98bff 55%, #d6a6ff);
+    box-shadow: 0 0 0 2px #1a1c33, 0 0 32px rgba(99, 179, 237, 0.2), 0 0 80px rgba(155, 140, 255, 0.18);
+  }
   .stage {
-    border: 1px solid var(--line);
-    border-radius: var(--radius);
-    overflow: hidden;
-    background: #ffffff;
+    position: relative; flex: 0 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column;
+    overflow: hidden; border: 3px solid #0b0c14; border-radius: 8px; background: #ffffff;
   }
   .stage.inverted { background: #000000; }
   pre#out {
-    margin: 0;
-    padding: 14px;
-    overflow: auto;
-    max-height: min(78vh, 900px);
-    min-height: 260px;
-    font-family: "Courier New", Consolas, "Liberation Mono", monospace;
-    font-size: 8px;
-    line-height: 0.9;
-    letter-spacing: 0;
-    white-space: pre;
-    color: #000000;
-    background: #ffffff;
-    tab-size: 4;
+    flex: 0 1 auto; min-height: 0; min-width: 0; margin: 0; padding: 12px; overflow: auto;
+    scrollbar-width: thin;
+    font-family: "Courier New", Consolas, "Liberation Mono", "DejaVu Sans Mono", Menlo, "Noto Sans Mono", "Segoe UI Symbol", monospace;
+    font-size: 8px; line-height: 0.9; letter-spacing: 0; white-space: pre; tab-size: 4;
+    color: #000000; background: #ffffff;
   }
   .stage.inverted pre#out { color: #ffffff; background: #000000; }
+  .stage[data-tool="brush"] pre#out, .stage[data-tool="eraser"] pre#out {
+    cursor: crosshair; user-select: none; -webkit-user-select: none; touch-action: none;
+  }
+  canvas.reveal { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .spark {
+    position: absolute; width: 6px; height: 6px; background: var(--c, #ffd36a); pointer-events: none;
+    box-shadow: 6px 0 var(--c, #ffd36a), -6px 0 var(--c, #ffd36a), 0 6px var(--c, #ffd36a), 0 -6px var(--c, #ffd36a);
+    animation: twinkle 2.8s steps(2) infinite;
+  }
+  @keyframes twinkle { 50% { opacity: .3; } }
 
-  canvas#work { display: none; }
-  .sr { position: absolute; left: -9999px; }
-
+  @media (max-height: 800px) {
+    .topbar { padding-top: 8px; }
+    .card { padding: 8px 11px 9px; }
+    .slider { margin-bottom: 5px; }
+    .ico { height: 22px; }
+  }
+  @media (max-width: 900px) {
+    html, body { height: auto; overflow: auto; }
+    .shell { height: auto; display: block; }
+    .topbar { flex-wrap: wrap; }
+    .workspace { grid-template-columns: 1fr; }
+    .side { overflow: visible; }
+    .stage-area { min-height: 70vh; }
+  }
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
   }
 </style>
 </head>
-<body>
+<body data-tool="off" data-engine="ascii">
 
-<header>
-  <h1>Image to ASCII</h1>
-  <p>Drop in a photo or a video, or turn on your webcam, and it becomes text art, in black and white or in color. Everything runs in your browser; nothing is uploaded.</p>
-</header>
+<div class="shell" id="studio">
 
-<main>
-  <section class="panel controls" aria-label="Controls">
+  <header class="topbar">
+    <div class="brand"><span class="logo" aria-hidden="true"></span><span class="title">Pixel ASCII Studio</span></div>
 
-    <div>
-      <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Choose or drop an image or video">
-        <img id="preview" alt="Preview of the current image">
-        <div class="dz-text">
-          <strong>Drop an image here, or click to choose</strong>
-          <span id="fileInfo">JPG, PNG, WEBP, GIF, MP4, WEBM or OGG</span>
-        </div>
-      </div>
-      <input class="sr" type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/ogg" tabindex="-1" aria-hidden="true">
-      <p class="error" id="error" role="alert"></p>
-      <div class="mediabar">
-        <button class="small" id="camBtn" type="button">Use webcam</button>
-        <button class="small" id="captureBtn" type="button" hidden>Capture frame</button>
-        <button class="small" id="stopCamBtn" type="button" hidden>Stop webcam</button>
-        <label class="check small" id="mirrorWrap" hidden><input type="checkbox" id="mirror" checked> Mirror</label>
-      </div>
-      <div class="playback" id="playback" hidden>
-        <button class="small" id="playBtn" type="button">Pause</button>
-        <input type="range" id="scrub" min="0" max="1000" step="1" value="0" aria-label="Video timeline">
-        <label class="check small" id="loopWrap"><input type="checkbox" id="loop" checked> Loop</label>
-        <span class="hint" id="timeLabel"></span>
-      </div>
-    </div>
-
-    <div class="field">
-      <label for="colorMode">Color mode</label>
-      <select id="colorMode">
+    <div class="swatch-group" id="colorSwatches" role="radiogroup" aria-label="Color mode">
+      <div class="group-label">Color<br>mode</div>
+      <button type="button" class="swatch sw-mono" role="radio" data-value="mono" title="Monochrome (B&amp;W): plain text, fastest"><span class="ico ico-mono"></span><span class="sw-label">Monochrome</span></button>
+      <button type="button" class="swatch sw-full" role="radio" data-value="full" title="Full color: every character takes its cell's average color"><span class="ico ico-full"></span><span class="sw-label">Full color</span></button>
+      <button type="button" class="swatch sw-256" role="radio" data-value="xterm256" title="256-color: snapped to the xterm palette"><span class="ico ico-256"></span><span class="sw-label">256-color</span></button>
+      <button type="button" class="swatch sw-16" role="radio" data-value="ansi16" title="Retro 16-color: snapped to the ANSI palette"><span class="ico ico-16"></span><span class="sw-label">Retro 16</span></button>
+      <select id="colorMode" hidden aria-hidden="true">
         <option value="mono" selected>Monochrome (B&amp;W)</option>
         <option value="full">Full color</option>
         <option value="xterm256">256-color (xterm palette)</option>
         <option value="ansi16">Retro 16-color (ANSI)</option>
       </select>
-      <p class="hint" id="colorHint">Plain text, no color. Fastest to render.</p>
+      <p id="colorHint" hidden></p>
     </div>
 
-    <div class="field">
-      <label for="width">Width <output id="widthOut">100 chars</output></label>
-      <input type="range" id="width" min="40" max="200" step="1" value="100">
+    <div class="swatch-group" id="engineSwatches" role="radiogroup" aria-label="Render engine">
+      <div class="group-label">Render<br>engine</div>
+      <button type="button" class="swatch sw-ascii" role="radio" data-value="ascii" title="Standard ASCII (luminance ramp)"><span class="ico ico-ascii"></span><span class="sw-label">Standard ASCII</span></button>
+      <button type="button" class="swatch sw-braille" role="radio" data-value="braille" title="Braille Unicode: 8 dots per character"><span class="ico ico-braille"></span><span class="sw-label">Braille 8-dot</span></button>
+      <button type="button" class="swatch sw-half" role="radio" data-value="half" title="Unicode half-blocks: 2 pixels per character"><span class="ico ico-half"></span><span class="sw-label">Half-blocks 2x</span></button>
+      <button type="button" class="swatch sw-shape" role="radio" data-value="shape" title="Shape-aware vector ASCII: 2x2 matching"><span class="ico ico-shape"></span><span class="sw-label">Shape-aware 2&times;2</span></button>
+      <select id="engine" hidden aria-hidden="true">
+        <option value="ascii" selected>Standard ASCII (luminance ramp)</option>
+        <option value="braille">Braille Unicode (8 dots per character)</option>
+        <option value="half">Unicode half-blocks (2 pixels per character)</option>
+        <option value="shape">Shape-aware ASCII (2&times;2 matching)</option>
+      </select>
     </div>
+  </header>
 
-    <div class="field">
-      <label for="contrast">Contrast <output id="contrastOut">1.00</output></label>
-      <input type="range" id="contrast" min="0.2" max="3" step="0.05" value="1">
-    </div>
-
-    <div class="field">
-      <label for="brightness">Brightness <output id="brightnessOut">0</output></label>
-      <input type="range" id="brightness" min="-100" max="100" step="1" value="0">
-    </div>
-
-    <div class="field">
-      <label for="saturation">Saturation <output id="saturationOut">100%</output></label>
-      <input type="range" id="saturation" min="0" max="200" step="1" value="100">
-      <p class="hint">Color modes only. Applied before palette snapping and dithering, so thin colored characters stand out.</p>
-      <p class="hint"><button class="link" id="resetTone" type="button">Reset contrast, brightness and saturation</button></p>
-    </div>
-
-    <div class="field">
-      <label for="edge">Edge boost <output id="edgeOut">Off</output></label>
-      <input type="range" id="edge" min="0" max="100" step="1" value="0">
-      <label class="check small" style="margin-top:6px"><input type="checkbox" id="edgeChars"> Draw edges as / \ | - lines</label>
-      <p class="hint">Runs a Sobel filter and darkens strong contours (brightens them when inverted) so features stay readable at low widths.</p>
-    </div>
-
-    <div class="field">
-      <label for="charset">Character set</label>
-      <select id="charset">
+  <div class="subbar">
+    <span class="hintline" id="engineHint"></span>
+    <div class="ascii-only">
+      <span class="sub-label">Character set</span>
+      <select id="charset" class="dark" aria-label="Character set">
         <option value="detailed">Standard detailed (70 levels)</option>
         <option value="standard" selected>Classic (10 levels)</option>
         <option value="blocky">Simple blocks</option>
         <option value="minimal">Minimal (4 levels)</option>
         <option value="custom">Custom ramp</option>
       </select>
-      <div id="customWrap" hidden>
+      <div class="custom-wrap" id="customWrap" hidden>
         <input type="text" id="customRamp" value="01 " maxlength="200" spellcheck="false" autocomplete="off" aria-label="Custom character ramp, densest to lightest">
       </div>
-      <p class="hint" id="rampNote"></p>
+      <span class="note" id="rampNote"></span>
     </div>
-
-    <div class="field">
-      <label class="check"><input type="checkbox" id="invert"> Invert (black background)</label>
-      <p class="hint">Off gives dark text on white. The tones flip with it, so the picture reads correctly either way. In the color modes only the background and character density flip; the image's colors stay as they are.</p>
+    <div class="shape-only">
+      <label class="chk" id="shapeBlocksWrap" hidden><input type="checkbox" id="shapeBlocks"> Include block glyphs</label>
     </div>
+  </div>
 
-    <div class="field">
-      <label class="check"><input type="checkbox" id="dither"> Dithering (Floyd-Steinberg)</label>
-      <p class="hint">Spreads each cell's rounding error onto its neighbors so gradients blend instead of banding. Works in every color mode.</p>
-    </div>
-  </section>
+  <div class="workspace">
 
-  <section class="result" aria-label="ASCII output">
-    <div class="toolbar">
-      <button class="primary" id="copyBtn" type="button">Copy to clipboard</button>
-      <button id="downloadBtn" type="button">Download .txt</button>
-      <button id="downloadHtmlBtn" type="button">Download .html</button>
-      <button id="downloadPngBtn" type="button">Download .png</button>
-      <button id="recordBtn" type="button" hidden>Export video (.webm)</button>
-      <span class="rec-status" id="recStatus" role="status" hidden></span>
-      <progress id="recProgress" max="100" value="0" hidden></progress>
-      <span class="grow" id="stats" aria-live="polite"></span>
-      <div class="zoom">
-        <label>Text size
-          <input type="range" id="fontSize" min="3" max="16" step="0.5" value="8" aria-label="Text size in pixels">
-        </label>
-        <label class="check small" title="Scale the text to fill the preview width"><input type="checkbox" id="autofit"> Auto-fit</label>
+    <aside class="side" aria-label="Controls">
+
+      <section class="card" id="cardSource">
+        <h2>Source &amp; playback</h2>
+        <div class="dropzone" id="dropzone" role="button" tabindex="0" aria-label="Choose or drop an image or video">
+          <img id="preview" alt="Preview of the current image">
+          <div class="dz-text">
+            <strong>Drop an image or video, or click</strong>
+            <span id="fileInfo">JPG, PNG, WEBP, GIF, MP4, WEBM, OGG</span>
+          </div>
+        </div>
+        <input class="sr" type="file" id="fileInput" accept="image/jpeg,image/png,image/webp,image/gif,video/mp4,video/webm,video/ogg" tabindex="-1" aria-hidden="true">
+        <p class="error" id="error" role="alert"></p>
+        <div class="mediabar">
+          <button class="btn small" id="camBtn" type="button">&#9679; Use webcam</button>
+          <button class="btn small" id="captureBtn" type="button" hidden>Capture frame</button>
+          <button class="btn small" id="stopCamBtn" type="button" hidden>Stop webcam</button>
+          <label class="ptoggle small" id="mirrorWrap" hidden><input type="checkbox" id="mirror" checked><span>Mirror</span></label>
+        </div>
+        <div class="playback" id="playback" hidden>
+          <button class="btn small" id="playBtn" type="button">Pause</button>
+          <input class="rng" type="range" id="scrub" min="0" max="1000" step="1" value="0" aria-label="Video timeline">
+          <label class="ptoggle small" id="loopWrap"><input type="checkbox" id="loop" checked><span>Loop</span></label>
+          <span class="hint" id="timeLabel"></span>
+        </div>
+      </section>
+
+      <section class="card" id="cardTone">
+        <h2>Tone &amp; detail <button class="btn small" id="resetTone" type="button" title="Reset contrast, brightness and saturation">Reset</button></h2>
+        <div class="slider">
+          <div class="row"><label for="width">Width</label><output class="badge" id="widthOut">100 chars</output></div>
+          <input class="rng" type="range" id="width" min="40" max="200" step="1" value="100">
+        </div>
+        <div class="slider">
+          <div class="row"><label for="contrast">Contrast</label><output class="badge" id="contrastOut">1.00</output></div>
+          <input class="rng" type="range" id="contrast" min="0.2" max="3" step="0.05" value="1">
+        </div>
+        <div class="slider">
+          <div class="row"><label for="brightness">Brightness</label><output class="badge" id="brightnessOut">0</output></div>
+          <input class="rng" type="range" id="brightness" min="-100" max="100" step="1" value="0">
+        </div>
+        <div class="slider">
+          <div class="row"><label for="saturation">Saturation</label><output class="badge" id="saturationOut">100%</output></div>
+          <input class="rng" type="range" id="saturation" min="0" max="200" step="1" value="100" title="Color modes only">
+        </div>
+        <div class="slider" style="margin-bottom:0">
+          <div class="row"><label for="edge">Edge boost</label><output class="badge" id="edgeOut">Off</output></div>
+          <input class="rng" type="range" id="edge" min="0" max="100" step="1" value="0">
+          <label class="chk"><input type="checkbox" id="edgeChars"> Draw edges as / \ | - lines</label>
+        </div>
+      </section>
+
+      <section class="card" id="cardAesthetic">
+        <h2>Aesthetics</h2>
+        <div class="rocker-row">
+          <label class="rocker"><input type="checkbox" id="invert"><span class="rk" aria-hidden="true"><i></i><i></i></span><span class="rk-text">Invert<small>black background</small></span></label>
+        </div>
+        <div class="rocker-row">
+          <label class="rocker"><input type="checkbox" id="dither"><span class="rk" aria-hidden="true"><i></i><i></i></span><span class="rk-text">Dithering<small>Floyd-Steinberg</small></span></label>
+        </div>
+        <div class="rocker-row">
+          <label class="rocker"><input type="checkbox" id="reveal" checked><span class="rk" aria-hidden="true"><i></i><i></i></span><span class="rk-text">Dot-matrix reveal<small>on new images</small></span></label>
+          <button class="btn small" id="replayBtn" type="button" title="Replay the dot-matrix reveal" aria-label="Replay the dot-matrix reveal">&#8635;</button>
+        </div>
+      </section>
+
+    </aside>
+
+    <main class="main">
+
+      <div class="pillbar" id="barTools" role="toolbar" aria-label="Edit tools and text size">
+        <div class="tool-seg" role="radiogroup" aria-label="Tool">
+          <label><input type="radio" name="tool" value="off" checked><span>&#9678; View</span></label>
+          <label><input type="radio" name="tool" value="brush"><span>&#9998; Brush</span></label>
+          <label><input type="radio" name="tool" value="eraser"><span>&#9645; Eraser</span></label>
+        </div>
+        <div class="brush-opts">
+          <label class="mini brush-only">Char <input class="mini-in" type="text" id="brushChar" value="@" maxlength="4" spellcheck="false" autocomplete="off" aria-label="Brush character"></label>
+          <label class="mini">Size
+            <select id="brushSize" class="dark" aria-label="Brush size">
+              <option value="1">1&times;1</option>
+              <option value="2">2&times;2</option>
+              <option value="3">3&times;3</option>
+            </select>
+          </label>
+          <label class="ptoggle small brush-only" title="Use the picture's own color under the brush"><input type="checkbox" id="brushImage" checked><span>Image color</span></label>
+          <input class="brush-only" type="color" id="brushColor" value="#d62828" aria-label="Brush color" disabled>
+          <button class="btn small" id="clearEdits" type="button" disabled>Clear edits</button>
+        </div>
+        <span class="sep" aria-hidden="true"></span>
+        <label class="zoom">Text <input class="rng" type="range" id="fontSize" min="3" max="16" step="0.5" value="8" aria-label="Text size in pixels"></label>
+        <label class="ptoggle" title="Scale the text to fill the preview"><input type="checkbox" id="autofit" checked><span>&#9974; Auto-fit</span></label>
       </div>
-    </div>
-    <div class="toolbar tools" role="group" aria-label="Draw and edit tools">
-      <span class="tlabel">Edit</span>
-      <div class="seg" role="radiogroup" aria-label="Tool">
-        <label><input type="radio" name="tool" value="off" checked><span>View</span></label>
-        <label><input type="radio" name="tool" value="brush"><span>Brush</span></label>
-        <label><input type="radio" name="tool" value="eraser"><span>Eraser</span></label>
+
+      <div class="pillbar" id="barExport" role="toolbar" aria-label="Copy and export">
+        <button class="btn primary" id="copyBtn" type="button" title="Copy the plain-text art to the clipboard">Copy</button>
+        <span class="bar-label">Export</span>
+        <button class="btn exp c-txt" id="downloadBtn" type="button" title="Download plain text">.TXT</button>
+        <button class="btn exp c-html" id="downloadHtmlBtn" type="button" title="Download a standalone colored HTML page">.HTML</button>
+        <button class="btn exp c-png" id="downloadPngBtn" type="button" title="Download a high-resolution PNG">.PNG</button>
+        <button class="btn exp c-webm" id="recordBtn" type="button" hidden>Record .WEBM</button>
+        <span class="rec-status" id="recStatus" role="status" hidden></span>
+        <progress id="recProgress" max="100" value="0" hidden></progress>
+        <span class="stats" id="stats" aria-live="polite"></span>
       </div>
-      <label class="mini">Char <input type="text" id="brushChar" value="@" maxlength="4" spellcheck="false" autocomplete="off" aria-label="Brush character"></label>
-      <label class="mini">Size
-        <select id="brushSize" aria-label="Brush size">
-          <option value="1">1&times;1</option>
-          <option value="2">2&times;2</option>
-          <option value="3">3&times;3</option>
-        </select>
-      </label>
-      <label class="check small"><input type="checkbox" id="brushImage" checked> Image color</label>
-      <input type="color" id="brushColor" value="#d62828" aria-label="Brush color" disabled>
-      <button class="small" id="clearEdits" type="button" disabled>Clear edits</button>
-    </div>
-    <div class="stage" id="stage" data-tool="off">
-      <pre id="out" aria-label="Generated ASCII art"></pre>
-    </div>
-  </section>
-</main>
+
+      <div class="stage-area" id="stageArea">
+        <span class="spark" style="left:6%;top:12%;--c:#ffb454"></span>
+        <span class="spark" style="right:5%;top:20%;--c:#7fe3ff"></span>
+        <span class="spark" style="left:3%;bottom:18%;--c:#c79bff"></span>
+        <span class="spark" style="right:8%;bottom:10%;--c:#ff8fb8"></span>
+        <span class="spark" style="left:48%;top:2%;--c:#fff1a6"></span>
+        <div class="frame" id="frame">
+          <div class="stage" id="stage" data-tool="off">
+            <pre id="out" aria-label="Generated ASCII art"></pre>
+            <canvas class="reveal" id="revealCanvas" hidden></canvas>
+          </div>
+        </div>
+      </div>
+
+    </main>
+  </div>
+</div>
 
 <canvas id="work"></canvas>
 <div id="mediaHost" aria-hidden="true"></div>
@@ -366,18 +549,24 @@
     edge: $('edge'), edgeOut: $('edgeOut'), edgeChars: $('edgeChars'),
     autofit: $('autofit'), brushChar: $('brushChar'), brushSize: $('brushSize'),
     brushImage: $('brushImage'), brushColor: $('brushColor'), clearEdits: $('clearEdits'),
-    recordBtn: $('recordBtn'), recStatus: $('recStatus'), recProgress: $('recProgress')
+    recordBtn: $('recordBtn'), recStatus: $('recStatus'), recProgress: $('recProgress'),
+    engine: $('engine'), engineHint: $('engineHint'), shapeBlocks: $('shapeBlocks'), shapeBlocksWrap: $('shapeBlocksWrap'),
+    reveal: $('reveal'), replayBtn: $('replayBtn'), revealCanvas: $('revealCanvas'),
+    stageArea: $('stageArea'), frame: $('frame')
   };
 
   // text: clean plain-text art (always). html: colored markup, only built in color modes.
   // colors: packed RGB per cell (-1 = no ink), only in color modes; used by the PNG export.
   var state = { src: null, w: 0, h: 0, name: 'sample', text: '', html: null, inverted: false,
-                cols: 0, rows: 0, colors: null, rgbPacked: null, mirror: false, live: false };
+                cols: 0, rows: 0, colors: null, bgColors: null, rgbPacked: null,
+                engine: 'ascii', shapeBlocks: false, mirror: false, live: false };
   var scheduled = false;
   var fitDirty = true, fitCols = 0, manualSize = 8;   // Auto-fit bookkeeping
   var edit = null, painting = null;                    // hand-drawn edit layer and the active stroke
   var cellRatio = 0.5; // character width divided by line height; measured below
-  var lineHeightEm = 0.9; // line height of the preview, in em; read from the CSS below
+  var lineHeightEm = 0.9; // line height of the preview, in em; set per render engine
+  var glyphEm = { ascii: 0.6, braille: 0.6, half: 0.6, shape: 0.6 };   // measured glyph advance per engine, in em
+  var appliedEngine = '';
 
   /* ---------- Palettes for the retro modes ---------- */
   function pack(r, g, b) { return (r << 16) | (g << 8) | b; }
@@ -459,6 +648,83 @@
     }
   }
 
+  /* ---------- Render engines: tables ---------- */
+  // sx, sy: sub-pixels sampled per character cell. lh: line height in em. glyph: used to measure the cell width.
+  var ENGINE_INFO = {
+    ascii:   { sx: 1, sy: 1, lh: 0.9, glyph: 'M',      short: 'standard',
+               hint: 'Brightness picks a character from the ramp. Edge boost can add outlines and line characters.' },
+    braille: { sx: 2, sy: 4, lh: 1.0, glyph: '\u28FF', short: 'braille',
+               hint: 'Every character is a 2\u00d74 grid of dots, so there are 8 times as many pixels. Needs a font with Braille patterns, which most systems have.' },
+    half:    { sx: 1, sy: 2, lh: 1.0, glyph: '\u2580', short: 'half-blocks',
+               hint: 'Every character holds two stacked pixels: an upper block in one color over a background of the other. Looks best in the color modes.' },
+    shape:   { sx: 2, sy: 2, lh: 0.9, glyph: 'M',      short: 'shape-aware',
+               hint: 'Matches each 2\u00d72 patch of the image to the character whose shape fits best, so edges, corners and diagonals line up. Edge boost sharpens the differences between quadrants.' }
+  };
+
+  // Braille dot bits: BRAILLE_BITS[column][row], rows top to bottom
+  var BRAILLE_BITS = [[0x01, 0x02, 0x04, 0x40], [0x08, 0x10, 0x20, 0x80]];
+  var BRAILLE = [];
+  for (var bi = 0; bi < 256; bi++) BRAILLE.push(String.fromCharCode(0x2800 | bi));
+
+  // Ink pattern [TL, TR, BL, BR] of each block-element glyph
+  var BLOCKS = {
+    '\u2580': [1, 1, 0, 0], '\u2584': [0, 0, 1, 1], '\u2588': [1, 1, 1, 1],
+    '\u258C': [1, 0, 1, 0], '\u2590': [0, 1, 0, 1],
+    '\u2598': [1, 0, 0, 0], '\u259D': [0, 1, 0, 0], '\u2596': [0, 0, 1, 0], '\u2597': [0, 0, 0, 1],
+    '\u259A': [1, 0, 0, 1], '\u259E': [0, 1, 1, 0],
+    '\u259B': [1, 1, 1, 0], '\u259C': [1, 1, 0, 1], '\u2599': [1, 0, 1, 1], '\u259F': [0, 1, 1, 1]
+  };
+
+  // Shape table: [character, TL, TR, BL, BR], each value being how much of that quadrant is inked
+  var SHAPE_ASCII = [
+    [' ', 0, 0, 0, 0],
+    ['.', 0, 0, .20, .20],
+    [',', 0, 0, .24, .10],
+    ["'", .22, .22, 0, 0],
+    ['`', .26, .06, 0, 0],
+    ['"', .32, .32, 0, 0],
+    ['^', .26, .26, .08, .08],
+    ['-', .14, .14, .14, .14],
+    ['_', 0, 0, .30, .30],
+    ['=', .26, .26, .26, .26],
+    ['|', .22, .18, .22, .18],
+    ['/', .10, .34, .34, .10],
+    ['\\', .34, .10, .10, .34],
+    ['(', .26, .06, .26, .06],
+    [')', .06, .26, .06, .26],
+    ['<', .10, .22, .10, .22],
+    ['>', .22, .10, .22, .10],
+    ['[', .30, .10, .30, .10],
+    [']', .10, .30, .10, .30],
+    ['L', .22, 0, .34, .24],
+    ['7', .26, .32, .02, .16],
+    ['T', .30, .30, .14, .14],
+    ['Y', .22, .22, .16, .16],
+    ['v', .06, .06, .28, .28],
+    ['+', .20, .20, .20, .20],
+    ['*', .34, .34, .34, .34],
+    ['8', .44, .44, .44, .44],
+    ['%', .50, .30, .30, .50],
+    ['#', .52, .52, .52, .52],
+    ['W', .44, .44, .56, .56],
+    ['E', .56, .40, .56, .40],
+    ['@', .60, .56, .60, .56]
+  ];
+
+  function buildShapeTable(list) {
+    var vec = new Float32Array(list.length * 4), chars = [];
+    list.forEach(function (e, i) {
+      chars.push(e[0]);
+      vec[i * 4] = e[1]; vec[i * 4 + 1] = e[2]; vec[i * 4 + 2] = e[3]; vec[i * 4 + 3] = e[4];
+    });
+    return { chars: chars, vec: vec, n: list.length };
+  }
+
+  var SHAPES_PLAIN = buildShapeTable(SHAPE_ASCII);
+  var SHAPES_BLOCKS = buildShapeTable(SHAPE_ASCII.concat(Object.keys(BLOCKS).map(function (ch) {
+    return [ch].concat(BLOCKS[ch]);
+  })));
+
   /* ---------- Sobel edge detection ---------- */
   var EDGE_CHARS = [null, '-', '|', '/', '\\'];
 
@@ -504,18 +770,27 @@
   }
 
   /* ---------- Font metrics: work out how wide a glyph is vs. its row height ---------- */
+  // Each engine has its own representative glyph (Braille and block characters may come from a
+  // different font than plain letters) and its own line height. The width of that glyph divided
+  // by the line height is how much narrower a cell is than it is tall, and rows are sampled at
+  // 1/ratio times the column step so the picture is not stretched.
+  function applyEngine(engine) {
+    var info = ENGINE_INFO[engine] || ENGINE_INFO.ascii;
+    appliedEngine = engine;
+    lineHeightEm = info.lh;
+    cellRatio = Math.min(0.9, Math.max(0.3, glyphEm[engine] / info.lh));
+    el.out.style.lineHeight = String(info.lh);
+  }
+
   function measureCellRatio() {
     var cs = getComputedStyle(el.out);
-    var lh = parseFloat(cs.lineHeight) / parseFloat(cs.fontSize);
-    if (!isFinite(lh) || lh <= 0) lh = 0.9;
-    lineHeightEm = lh;
     var c = document.createElement('canvas').getContext('2d');
     c.font = '100px ' + cs.fontFamily;
-    var cw = c.measureText('M').width / 100;
-    if (!isFinite(cw) || cw <= 0) cw = 0.6;
-    // cw/lh is how much narrower a cell is than it is tall (about 0.5 to 0.7).
-    // Sampling rows at 1/ratio times the column step cancels the stretching.
-    cellRatio = Math.min(0.9, Math.max(0.3, cw / lh));
+    Object.keys(ENGINE_INFO).forEach(function (key) {
+      var w = c.measureText(ENGINE_INFO[key].glyph).width / 100;
+      glyphEm[key] = (isFinite(w) && w > 0) ? w : 0.6;
+    });
+    applyEngine(el.engine.value);
   }
 
   /* ---------- Image loading ---------- */
@@ -577,6 +852,7 @@
       clearMedia();   // stops any video, GIF or camera loop before the still takes over
       edit = null; updateEditUI();   // a new picture starts with a clean edit layer
       setSource(img, img.naturalWidth, img.naturalHeight, file.name, url);
+      requestReveal();
     };
     img.onerror = function () {
       URL.revokeObjectURL(url);
@@ -670,6 +946,7 @@
     g.fillStyle = m; g.beginPath(); g.arc(535, 78, 42, 0, Math.PI * 2); g.fill();
 
     setSource(c, W, H, 'Sample image', c.toDataURL('image/png'));
+    requestReveal();
   }
 
   /* ---------- Conversion ---------- */
@@ -701,6 +978,255 @@
     return g.getImageData(0, 0, cols, rows).data;
   }
 
+  /* ---------- Sub-cell render engines: Braille, half-blocks, shape matching ---------- */
+  // A style key packs a foreground and an optional background color into one number:
+  // fg + (bg + 1) * 2^24, where bg = -1 means "no background". The plain-ASCII path uses bg = -1 only.
+  function styleKey(fg, bg) { return fg + (bg + 1) * 16777216; }
+
+  function openSpan(key) {
+    var fg = key % 16777216, bgp = (key - fg) / 16777216;
+    return '<span style="color:#' + hex6(fg) + (bgp > 0 ? ';background-color:#' + hex6(bgp - 1) : '') + '">';
+  }
+
+  // Builds one row of output: plain text always, and merged <span> runs in the color modes
+  function makeRow(withMarkup) {
+    var plain = '', markup = '', buf = '', cur = -1;
+    return {
+      add: function (glyph, esc, key) {          // key -1 = no styling (a blank cell rides along)
+        plain += glyph;
+        if (!withMarkup) return;
+        if (key === -1) { if (cur !== -1) buf += esc; else markup += esc; return; }
+        if (key !== cur) {
+          if (cur !== -1) markup += openSpan(cur) + buf + '</span>';
+          cur = key; buf = '';
+        }
+        buf += esc;
+      },
+      end: function () {
+        if (withMarkup && cur !== -1) markup += openSpan(cur) + buf + '</span>';
+        return { plain: plain, markup: markup };
+      }
+    };
+  }
+
+  function snapPacked(mode, r, g, b) {
+    return mode === 'full' ? pack(r, g, b) : nearest(mode, r, g, b);
+  }
+
+  // Average color of the sx-by-sy block of sub-pixels belonging to one character cell
+  function cellAvg(rgb, gw, px, py, sx, sy) {
+    var r = 0, g = 0, b = 0, n = sx * sy;
+    for (var j = 0; j < sy; j++) {
+      for (var i = 0; i < sx; i++) {
+        var q = ((py + j) * gw + px + i) * 3;
+        r += rgb[q]; g += rgb[q + 1]; b += rgb[q + 2];
+      }
+    }
+    return pack(Math.round(r / n), Math.round(g / n), Math.round(b / n));
+  }
+
+  // Braille (2x4 dots), half-blocks (1x2 pixels) and shape matching (2x2 quadrants).
+  // The picture is sampled at sx*cols by sy*rows, so the text grid keeps the same proportions
+  // as the standard engine while each character carries sx*sy sub-pixels.
+  function renderSubcell(engine, o) {
+    var cols = o.cols, rows = o.rows, info = ENGINE_INFO[engine];
+    var sx = info.sx, sy = info.sy, gw = cols * sx, gh = rows * sy, G = gw * gh;
+    var mode = o.mode, isColor = mode !== 'mono', inverted = o.inverted;
+    var data = sampleToGrid(gw, gh, o.mirror);
+    var i, p, v, x, y, k;
+
+    // 1. Adjusted luminance (and RGB in the color modes) for every sub-pixel
+    var L = new Float32Array(G);
+    var rgb = isColor ? new Float32Array(G * 3) : null;
+    if (!isColor) {
+      for (i = 0, p = 0; i < G; i++, p += 4) {
+        v = (0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2] - 128) * o.contrast + 128 + o.brightness;
+        L[i] = v < 0 ? 0 : v > 255 ? 255 : v;
+      }
+    } else {
+      for (i = 0, p = 0; i < G; i++, p += 4) {
+        var r = data[p], g = data[p + 1], b = data[p + 2];
+        if (o.saturation !== 1) {
+          var gray = 0.299 * r + 0.587 * g + 0.114 * b;
+          r = gray + (r - gray) * o.saturation;
+          g = gray + (g - gray) * o.saturation;
+          b = gray + (b - gray) * o.saturation;
+        }
+        r = (r - 128) * o.contrast + 128 + o.brightness;
+        g = (g - 128) * o.contrast + 128 + o.brightness;
+        b = (b - 128) * o.contrast + 128 + o.brightness;
+        r = r < 0 ? 0 : r > 255 ? 255 : Math.round(r);
+        g = g < 0 ? 0 : g > 255 ? 255 : Math.round(g);
+        b = b < 0 ? 0 : b > 255 ? 255 : Math.round(b);
+        rgb[i * 3] = r; rgb[i * 3 + 1] = g; rgb[i * 3 + 2] = b;
+        L[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+      }
+    }
+
+    // 2. Edge boost: outline strong contours on the sub-pixel grid (shape matching has its own, below)
+    if (o.edge > 0 && engine !== 'shape') {
+      var sob = sobel(L, gw, gh, o.edge, false);
+      for (i = 0; i < G; i++) {
+        var bw = Math.min(1, sob.w[i] * o.edge * 1.6);
+        if (bw > 0) {
+          L[i] += (o.inkTarget - L[i]) * bw;
+          if (rgb) {
+            rgb[i * 3]     += (o.inkTarget - rgb[i * 3]) * bw;
+            rgb[i * 3 + 1] += (o.inkTarget - rgb[i * 3 + 1]) * bw;
+            rgb[i * 3 + 2] += (o.inkTarget - rgb[i * 3 + 2]) * bw;
+          }
+        }
+      }
+    }
+
+    // 3. Per-engine preparation
+    var bits = null, pix = null, Q = null, tbl = null, tscale = 1;
+    if (engine === 'braille' || (engine === 'half' && !isColor)) {
+      // Binary threshold at 128. A dot is "on" where there is ink: dark on a white background,
+      // bright on a black one. With Dithering, Floyd-Steinberg spreads each sub-pixel's error so
+      // smooth gradients turn into dot patterns.
+      bits = new Uint8Array(G);
+      for (y = 0; y < gh; y++) {
+        for (x = 0; x < gw; x++) {
+          i = y * gw + x;
+          v = L[i];
+          var on = inverted ? v >= 128 : v < 128;
+          bits[i] = on ? 1 : 0;
+          if (o.dither) spread(L, 1, gw, gh, x, y, 0, v - (on === inverted ? 255 : 0));
+        }
+      }
+    } else if (engine === 'half') {
+      // Each pixel gets its own color. In the retro palettes the snapping error is diffused.
+      pix = new Int32Array(G);
+      for (y = 0; y < gh; y++) {
+        for (x = 0; x < gw; x++) {
+          i = y * gw + x;
+          var pr = Math.round(rgb[i * 3]), pg = Math.round(rgb[i * 3 + 1]), pb = Math.round(rgb[i * 3 + 2]);
+          if (mode === 'full') { pix[i] = pack(pr, pg, pb); continue; }
+          var pk = nearest(mode, pr, pg, pb);
+          pix[i] = pk;
+          if (o.dither) {
+            spread(rgb, 3, gw, gh, x, y, 0, pr - ((pk >> 16) & 255));
+            spread(rgb, 3, gw, gh, x, y, 1, pg - ((pk >> 8) & 255));
+            spread(rgb, 3, gw, gh, x, y, 2, pb - (pk & 255));
+          }
+        }
+      }
+    } else {
+      // Shape matching: ink density (0..255) of the four quadrants of every cell. Edge boost
+      // exaggerates how far each quadrant is from its cell's mean, so corners and diagonals snap.
+      tbl = o.blocks ? SHAPES_BLOCKS : SHAPES_PLAIN;
+      tscale = o.blocks ? 1 : 0.62;            // plain ASCII glyphs never cover a whole quadrant
+      var gain = 1 + 2 * o.edge;
+      Q = new Float32Array(cols * rows * 4);
+      for (y = 0; y < rows; y++) {
+        for (x = 0; x < cols; x++) {
+          var tl = (2 * y) * gw + 2 * x, qi = (y * cols + x) * 4;
+          var d0 = L[tl] / 255, d1 = L[tl + 1] / 255, d2 = L[tl + gw] / 255, d3 = L[tl + gw + 1] / 255;
+          if (!inverted) { d0 = 1 - d0; d1 = 1 - d1; d2 = 1 - d2; d3 = 1 - d3; }
+          if (gain !== 1) {
+            var mean = (d0 + d1 + d2 + d3) / 4;
+            d0 = mean + (d0 - mean) * gain; d1 = mean + (d1 - mean) * gain;
+            d2 = mean + (d2 - mean) * gain; d3 = mean + (d3 - mean) * gain;
+            d0 = d0 < 0 ? 0 : d0 > 1 ? 1 : d0; d1 = d1 < 0 ? 0 : d1 > 1 ? 1 : d1;
+            d2 = d2 < 0 ? 0 : d2 > 1 ? 1 : d2; d3 = d3 < 0 ? 0 : d3 > 1 ? 1 : d3;
+          }
+          Q[qi] = d0 * 255; Q[qi + 1] = d1 * 255; Q[qi + 2] = d2 * 255; Q[qi + 3] = d3 * 255;
+        }
+      }
+    }
+
+    // 4. Build the characters, row by row
+    var N = cols * rows;
+    var lines = new Array(rows), htmlLines = isColor ? new Array(rows) : null;
+    var colors = isColor ? new Int32Array(N).fill(-1) : null;
+    var bgColors = (engine === 'half' && isColor) ? new Int32Array(N).fill(-1) : null;
+    var rgbPacked = isColor ? new Int32Array(N) : null;
+    var editCh = o.editCh, editCol = o.editCol;
+
+    for (y = 0; y < rows; y++) {
+      var row = makeRow(isColor);
+      for (x = 0; x < cols; x++) {
+        k = y * cols + x;
+        if (isColor) rgbPacked[k] = cellAvg(rgb, gw, x * sx, y * sy, sx, sy);
+
+        // The hand-drawn edit layer always wins over the converted image for this cell
+        var ug = editCh ? editCh[k] : undefined;
+        if (ug !== undefined) {
+          var uk = (ug === ' ') ? -1 : (editCol[k] >= 0 ? editCol[k] : o.inkPacked);
+          if (isColor && uk !== -1) colors[k] = uk;
+          row.add(ug, escChar(ug), (isColor && uk !== -1) ? styleKey(uk, -1) : -1);
+          continue;
+        }
+
+        var glyph, fgc = -1, bgc = -1;
+
+        if (engine === 'braille') {
+          var mask = 0, cnt = 0, ar = 0, ag = 0, ab = 0;
+          for (var cx = 0; cx < 2; cx++) {
+            for (var cy = 0; cy < 4; cy++) {
+              var gi = (y * 4 + cy) * gw + x * 2 + cx;
+              if (bits[gi]) {
+                mask |= BRAILLE_BITS[cx][cy];
+                cnt++;
+                if (isColor) { ar += rgb[gi * 3]; ag += rgb[gi * 3 + 1]; ab += rgb[gi * 3 + 2]; }
+              }
+            }
+          }
+          glyph = String.fromCharCode(0x2800 | mask);     // U+2800 plus the dot bitmask
+          if (isColor && cnt) fgc = snapPacked(mode, Math.round(ar / cnt), Math.round(ag / cnt), Math.round(ab / cnt));
+
+        } else if (engine === 'half') {
+          if (!isColor) {
+            var up = bits[(2 * y) * gw + x], dn = bits[(2 * y + 1) * gw + x];
+            glyph = (up && dn) ? '\u2588' : up ? '\u2580' : dn ? '\u2584' : ' ';
+          } else {
+            var tp = pix[(2 * y) * gw + x], bt = pix[(2 * y + 1) * gw + x];
+            if (tp === bt) { glyph = '\u2588'; fgc = tp; }                 // same color: one solid block
+            else { glyph = '\u2580'; fgc = tp; bgc = bt; }                 // top as text color, bottom as background
+          }
+
+        } else {
+          var c4 = k * 4;
+          var t0 = Q[c4] / 255 * tscale, t1 = Q[c4 + 1] / 255 * tscale;
+          var t2 = Q[c4 + 2] / 255 * tscale, t3 = Q[c4 + 3] / 255 * tscale;
+          var best = 0, bestD = Infinity, vec = tbl.vec;
+          for (var s2 = 0; s2 < tbl.n; s2++) {
+            var e0 = t0 - vec[s2 * 4], e1 = t1 - vec[s2 * 4 + 1], e2 = t2 - vec[s2 * 4 + 2], e3 = t3 - vec[s2 * 4 + 3];
+            var dist = e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;     // squared Euclidean distance
+            if (dist < bestD) { bestD = dist; best = s2; }
+          }
+          glyph = tbl.chars[best];
+          if (o.dither) {
+            // Diffuse the cell's average tone error to the neighbors (Floyd-Steinberg)
+            var errAvg = ((t0 - vec[best * 4]) + (t1 - vec[best * 4 + 1]) + (t2 - vec[best * 4 + 2]) + (t3 - vec[best * 4 + 3])) / 4 / tscale * 255;
+            if (errAvg) for (var c2 = 0; c2 < 4; c2++) spread(Q, 4, cols, rows, x, y, c2, errAvg);
+          }
+          if (isColor && glyph !== ' ') {
+            // Color from the quadrants that carry the ink
+            var tl2 = (2 * y) * gw + 2 * x;
+            var w0 = Q[c4] / 255 + 0.02, w1 = Q[c4 + 1] / 255 + 0.02, w2 = Q[c4 + 2] / 255 + 0.02, w3 = Q[c4 + 3] / 255 + 0.02;
+            var sw = w0 + w1 + w2 + w3;
+            var q0 = tl2 * 3, q1 = (tl2 + 1) * 3, q2 = (tl2 + gw) * 3, q3 = (tl2 + gw + 1) * 3;
+            fgc = snapPacked(mode,
+              Math.round((rgb[q0] * w0 + rgb[q1] * w1 + rgb[q2] * w2 + rgb[q3] * w3) / sw),
+              Math.round((rgb[q0 + 1] * w0 + rgb[q1 + 1] * w1 + rgb[q2 + 1] * w2 + rgb[q3 + 1] * w3) / sw),
+              Math.round((rgb[q0 + 2] * w0 + rgb[q1 + 2] * w1 + rgb[q2 + 2] * w2 + rgb[q3 + 2] * w3) / sw));
+          }
+        }
+
+        if (isColor && fgc >= 0) colors[k] = fgc;
+        if (bgColors && bgc >= 0) bgColors[k] = bgc;
+        row.add(glyph, escChar(glyph), (isColor && (fgc >= 0 || bgc >= 0)) ? styleKey(fgc >= 0 ? fgc : 0, bgc) : -1);
+      }
+      var done = row.end();
+      lines[y] = done.plain;
+      if (htmlLines) htmlLines[y] = done.markup;
+    }
+
+    return { lines: lines, htmlLines: htmlLines, colors: colors, bgColors: bgColors, rgbPacked: rgbPacked };
+  }
+
   function render() {
     scheduled = false;
     if (!state.src || !state.w || !state.h) return;
@@ -719,16 +1245,33 @@
     var last = ramp.length - 1;
     var mirror = (media && media.kind === 'webcam') ? el.mirror.checked : state.mirror;
 
+    var engine = el.engine.value;
+    if (engine !== appliedEngine) { applyEngine(engine); fitDirty = true; }
+    var useSub = engine !== 'ascii';
+
     // Rows are sampled at 1/cellRatio times the column step (about 2x for typical fonts)
     var rows = Math.max(1, Math.round(cols * (state.h / state.w) * cellRatio));
-    var data = sampleToGrid(cols, rows, mirror);
     var N = cols * rows;
+    var data = useSub ? null : sampleToGrid(cols, rows, mirror);
     var inkTarget = inverted ? 255 : 0;   // outlines go toward the "inked" end of the tone range
 
     // The edit layer is keyed to the grid size; a different size starts a fresh layer
     if (!edit || edit.cols !== cols || edit.rows !== rows) { edit = newEdit(cols, rows); updateEditUI(); }
     var editCh = edit.used ? edit.ch : null, editCol = edit.col;
     var inkPacked = inverted ? 0xffffff : 0x000000;
+
+    if (useSub) {
+      // Braille, half-blocks and shape matching build their own characters from a finer sample
+      var sub = renderSubcell(engine, {
+        cols: cols, rows: rows, mirror: mirror, mode: mode, inverted: inverted, dither: dither,
+        contrast: contrast, brightness: brightness, saturation: saturation, edge: edge,
+        blocks: el.shapeBlocks.checked, editCh: editCh, editCol: editCol,
+        inkPacked: inkPacked, inkTarget: inkTarget
+      });
+      commitFrame(sub.lines, sub.htmlLines, sub.colors, sub.bgColors, sub.rgbPacked,
+                  cols, rows, inverted, mode, dither, edge, engine);
+      return;
+    }
 
     var lines = new Array(rows);
     var htmlLines = isColor ? new Array(rows) : null;
@@ -882,12 +1425,22 @@
       }
     }
 
+    commitFrame(lines, htmlLines, colors, null, isColor ? rgbPacked : null,
+                cols, rows, inverted, mode, dither, edge, 'ascii');
+  }
+
+  // Publishes a finished frame: updates the state that every export reads, and the preview
+  function commitFrame(lines, htmlLines, colors, bgColors, rgbPacked, cols, rows, inverted, mode, dither, edge, engine) {
+    var isColor = mode !== 'mono';
     state.text = lines.join('\n');
     state.inverted = inverted;
     state.cols = cols;
     state.rows = rows;
     state.colors = colors;
-    state.rgbPacked = isColor ? rgbPacked : null;
+    state.bgColors = bgColors;
+    state.rgbPacked = rgbPacked;
+    state.engine = engine;
+    state.shapeBlocks = el.shapeBlocks.checked;
     state.html = isColor ? htmlLines.join('\n') : null;
 
     if (isColor) el.out.innerHTML = state.html;   // one assignment, built from an array
@@ -896,10 +1449,13 @@
     el.stage.classList.toggle('inverted', inverted);
     el.stats.textContent = cols + ' \u00d7 ' + rows + ' characters, ' +
       state.text.length.toLocaleString() + ' total, ' + MODE_INFO[mode].label +
+      (engine !== 'ascii' ? ', ' + ENGINE_INFO[engine].short : '') +
       (dither ? ', dithered' : '') + (edge > 0 ? ', edge boost' : '') + (edit.used ? ', edited' : '');
 
     if (el.autofit.checked && (fitDirty || fitCols !== cols)) applyAutoFit();
     if (rec) recordFrame();
+    if (pendingReveal) { pendingReveal = false; startReveal(false); }
+    else if (reveal && (state.live || reveal.cols !== cols || reveal.rows !== rows)) cancelReveal();
   }
 
   function schedule() {
@@ -948,6 +1504,7 @@
   }
 
   function startLoop() {
+    cancelReveal();            // live sources never run the reveal
     stopLoop();
     state.live = true;
     rafId = requestAnimationFrame(loop);
@@ -971,7 +1528,7 @@
     if (!media || media.kind !== 'video') return;
     var v = media.el, d = v.duration;
     if (!isFinite(d) || d <= 0) { el.timeLabel.textContent = ''; return; }
-    if (document.activeElement !== el.scrub) el.scrub.value = Math.round(v.currentTime / d * 1000);
+    if (document.activeElement !== el.scrub) { el.scrub.value = Math.round(v.currentTime / d * 1000); paintRange(el.scrub); }
     el.timeLabel.textContent = fmtTime(v.currentTime) + ' / ' + fmtTime(d);
   }
 
@@ -991,7 +1548,7 @@
     el.playBtn.textContent = (media && media.playing) ? 'Pause' : 'Play';
     var canRec = kind === 'video' || kind === 'webcam';
     el.recordBtn.hidden = !canRec;
-    el.recordBtn.textContent = rec ? 'Stop & save .webm' : (kind === 'video' ? 'Export full loop (.webm)' : 'Record .webm');
+    el.recordBtn.textContent = rec ? 'Stop & save' : (kind === 'video' ? 'Export loop .WEBM' : 'Record .WEBM');
     if (!canRec && !rec) el.recProgress.hidden = true;
   }
 
@@ -1015,6 +1572,7 @@
 
   // Makes m the active source (the previous one is released first)
   function activate(m, name) {
+    cancelReveal();
     clearMedia();
     media = m;
     var d = dimsOf(m.el);
@@ -1167,7 +1725,7 @@
     var r = rec;
     if (!r || r.stopping || !state.text) return;
     var L = asciiLayout();
-    if (L.cols === r.cols && L.rows === r.rows) { paintAscii(r.canvas, L, r.scale, true); return; }
+    if (L.cols === r.cols && L.rows === r.rows && Math.abs(L.W - r.W) < 1) { paintAscii(r.canvas, L, r.scale, true); return; }
     // The grid size changed mid-recording (Width slider): fit the new frame inside the fixed canvas
     var sc = r.scratch || (r.scratch = document.createElement('canvas'));
     var s2 = Math.min(1, 1920 / L.W, 1920 / L.H);
@@ -1198,7 +1756,7 @@
     cvs.width = Math.ceil(L.W * scale / 2) * 2;                   // even sizes suit video encoders
     cvs.height = Math.ceil(L.H * scale / 2) * 2;
     var r = {
-      canvas: cvs, ctx: cvs.getContext('2d'), scale: scale, cols: L.cols, rows: L.rows,
+      canvas: cvs, ctx: cvs.getContext('2d'), scale: scale, cols: L.cols, rows: L.rows, W: L.W,
       chunks: [], name: baseName(), t0: performance.now(), vid: m.kind === 'video' ? m.el : null,
       stopping: false, done: false, timer: 0, scratch: null, stream: null, mr: null, onEnded: null
     };
@@ -1307,7 +1865,7 @@
 
   // Copy and .txt always export the clean plain-text art, whatever the color mode
   el.copyBtn.addEventListener('click', function () {
-    var label = 'Copy to clipboard';
+    var label = 'Copy';
     var text = state.text;
     if (!text) return;
     if (navigator.clipboard && window.isSecureContext) {
@@ -1323,7 +1881,7 @@
   el.downloadBtn.addEventListener('click', function () {
     if (!state.text) return;
     saveBlob(state.text + '\n', 'text/plain;charset=utf-8', baseName() + '-ascii.txt');
-    flash(el.downloadBtn, 'Downloaded!', 'Download .txt');
+    flash(el.downloadBtn, 'Saved!', '.TXT');
   });
 
   // Standalone HTML page that keeps the colors and the matching background
@@ -1341,8 +1899,8 @@
       '  html, body { margin: 0; background: ' + bg + '; }\n' +
       '  pre {\n' +
       '    margin: 0; padding: 16px; overflow: auto;\n' +
-      '    font-family: "Courier New", Consolas, "Liberation Mono", monospace;\n' +
-      '    font-size: ' + size + 'px; line-height: 0.9; letter-spacing: 0;\n' +
+      '    font-family: "Courier New", Consolas, "Liberation Mono", "DejaVu Sans Mono", Menlo, "Noto Sans Mono", "Segoe UI Symbol", monospace;\n' +
+      '    font-size: ' + size + 'px; line-height: ' + lineHeightEm + '; letter-spacing: 0;\n' +
       '    white-space: pre; color: ' + fg + '; background: ' + bg + ';\n' +
       '  }\n' +
       '</style>\n</head>\n<body>\n' +
@@ -1354,34 +1912,37 @@
     if (!state.text) return;
     var suffix = state.html !== null ? '-ascii-color.html' : '-ascii.html';
     saveBlob(buildHtmlDocument(), 'text/html;charset=utf-8', baseName() + suffix);
-    flash(el.downloadHtmlBtn, 'Downloaded!', 'Download .html');
+    flash(el.downloadHtmlBtn, 'Saved!', '.HTML');
   });
 
   // Canvas rendering shared by the PNG and WebM exports. Every character sits on a grid of the
-  // measured glyph width, with the same line-height ratio as the on-screen preview, so the
-  // proportions match the screen. The size slider and Auto-fit do not affect it.
-  var layoutCache = null;
+  // measured glyph width for the active engine, with the same line-height ratio as the on-screen
+  // preview, so the proportions match the screen. The size slider and Auto-fit do not affect it.
   function asciiLayout() {
     var fam = getComputedStyle(el.out).fontFamily;
-    if (!layoutCache || layoutCache.fam !== fam) {
-      var m = document.createElement('canvas').getContext('2d');
-      m.font = '16px ' + fam;
-      layoutCache = { fam: fam, cw: m.measureText('M').width };   // exact glyph advance at 16px
-    }
-    var size = 16, pad = 16, cw = layoutCache.cw, lh = size * lineHeightEm;
+    var size = 16, pad = 16, cw = size * glyphEm[state.engine || 'ascii'], lh = size * lineHeightEm;
     return {
       fam: fam, size: size, pad: pad, cw: cw, lh: lh, cols: state.cols, rows: state.rows,
       W: state.cols * cw + pad * 2, H: state.rows * lh + pad * 2
     };
   }
 
-  // Paints state.text (with state.colors in the color modes) onto cvs, which the caller has sized.
-  // runs=false draws one glyph at a time (exact grid, used for PNG); runs=true draws runs of
-  // same-colored text as strings (much faster, used for video).
+  var halfCanvas = null;
+
+  // Paints state.text (with state.colors, and state.bgColors for half-blocks) onto cvs, which the
+  // caller has sized. runs=false draws one glyph at a time (exact grid, used for PNG); runs=true
+  // draws runs of same-colored text as strings (much faster, used for video).
+  // Half-blocks are drawn as filled pixels, not font glyphs, so they match the preview exactly.
+  // Block glyphs in the shape engine are drawn as filled quadrants for the same reason.
   function paintAscii(cvs, L, scale, runs) {
     var c = cvs.getContext('2d');
     var bg = state.inverted ? '#000000' : '#ffffff';
     var fg = state.inverted ? '#ffffff' : '#000000';
+    var engine = state.engine;
+    var rectBlocks = engine === 'shape' && state.shapeBlocks;
+    var colors = state.colors, bgc = state.bgColors, cols = L.cols;
+    var lines = state.text.split('\n');
+
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.fillStyle = bg;
     c.fillRect(0, 0, cvs.width, cvs.height);
@@ -1391,24 +1952,69 @@
     c.textBaseline = 'middle';
     if ('fontKerning' in c) c.fontKerning = 'none';
 
-    var lines = state.text.split('\n');
-    var colors = state.colors, cols = L.cols;
     var lastFill = null, run = '', runCol = -1, runX = 0, yy = 0;
 
     function fill(col) { if (col !== lastFill) { c.fillStyle = col; lastFill = col; } }
-    function flushRun() {
-      var str = run.replace(/ +$/, '');
-      if (str) {
-        fill(runCol >= 0 ? '#' + hex6(runCol) : fg);
-        c.fillText(str, L.pad + runX * L.cw, yy);
+    function colorOf(packed) { return packed >= 0 ? '#' + hex6(packed) : fg; }
+    function snap(v) { return Math.round(v * scale) / scale; }    // edges land on whole device pixels
+    function cellRect(x, y, fx0, fy0, fx1, fy1) {
+      var x0 = snap(L.pad + (x + fx0) * L.cw), x1 = snap(L.pad + (x + fx1) * L.cw);
+      var y0 = snap(L.pad + (y + fy0) * L.lh), y1 = snap(L.pad + (y + fy1) * L.lh);
+      c.fillRect(x0, y0, x1 - x0, y1 - y0);
+    }
+    function drawBlock(x, y, m) {                                  // m = [TL, TR, BL, BR]
+      for (var r = 0; r < 2; r++) {
+        var a = m[r * 2], b = m[r * 2 + 1], t = r * 0.5, u = t + 0.5;
+        if (a && b) cellRect(x, y, 0, t, 1, u);
+        else { if (a) cellRect(x, y, 0, t, 0.5, u); if (b) cellRect(x, y, 0.5, t, 1, u); }
       }
+    }
+    function flushRun() {
+      var str = run.replace(/[ \u2800]+$/, '');
+      if (str) { fill(colorOf(runCol)); c.fillText(str, L.pad + runX * L.cw, yy); }
       run = '';
+    }
+
+    if (engine === 'half') {
+      // One small image, a pixel per half-block, scaled up without smoothing: fast and gap-free
+      var pageC = state.inverted ? 0x000000 : 0xffffff, inkC = state.inverted ? 0xffffff : 0x000000;
+      var pw = cols, ph = L.rows * 2;
+      halfCanvas = halfCanvas || document.createElement('canvas');
+      if (halfCanvas.width !== pw || halfCanvas.height !== ph) { halfCanvas.width = pw; halfCanvas.height = ph; }
+      var hc = halfCanvas.getContext('2d');
+      var img = hc.createImageData(pw, ph), d = img.data, texts = [];
+      for (var hy = 0; hy < lines.length; hy++) {
+        var hcells = Array.from(lines[hy]);
+        for (var hx = 0; hx < hcells.length && hx < pw; hx++) {
+          var hk = hy * cols + hx, hch = hcells[hx];
+          var fcol = (colors && colors[hk] >= 0) ? colors[hk] : inkC;
+          var bcol = (bgc && bgc[hk] >= 0) ? bgc[hk] : pageC;
+          var top = pageC, bot = pageC;
+          if (hch === '\u2580') { top = fcol; bot = bcol; }
+          else if (hch === '\u2584') { top = bcol; bot = fcol; }
+          else if (hch === '\u2588') { top = fcol; bot = fcol; }
+          else if (hch === ' ') { top = bcol; bot = bcol; }
+          else texts.push([hx, hy, hch, hk]);                      // a hand-drawn character
+          var i0 = ((hy * 2) * pw + hx) * 4, i1 = i0 + pw * 4;
+          d[i0] = (top >> 16) & 255; d[i0 + 1] = (top >> 8) & 255; d[i0 + 2] = top & 255; d[i0 + 3] = 255;
+          d[i1] = (bot >> 16) & 255; d[i1 + 1] = (bot >> 8) & 255; d[i1 + 2] = bot & 255; d[i1 + 3] = 255;
+        }
+      }
+      hc.putImageData(img, 0, 0);
+      c.imageSmoothingEnabled = false;
+      c.drawImage(halfCanvas, L.pad, L.pad, cols * L.cw, L.rows * L.lh);
+      for (var ti = 0; ti < texts.length; ti++) {
+        var tx = texts[ti];
+        fill(colorOf(colors ? colors[tx[3]] : -1));
+        c.fillText(tx[2], L.pad + tx[0] * L.cw, L.pad + tx[1] * L.lh + L.lh / 2);
+      }
+      return;
     }
 
     for (var y = 0; y < lines.length; y++) {
       yy = L.pad + y * L.lh + L.lh / 2;
-      if (runs && !colors) {                       // monochrome video: one string per line
-        var whole = lines[y].replace(/ +$/, '');
+      if (runs && !colors && !rectBlocks) {            // monochrome video: one string per line
+        var whole = lines[y].replace(/[ \u2800]+$/, '');
         if (whole) { fill(fg); c.fillText(whole, L.pad, yy); }
         continue;
       }
@@ -1417,12 +2023,16 @@
       for (var x = 0; x < cells.length; x++) {
         var ch = cells[x];
         var packed = colors ? colors[y * cols + x] : -1;
+        var blank = ch === ' ' || ch === '\u2800';
+        var bm = rectBlocks ? BLOCKS[ch] : undefined;
         if (!runs) {
-          if (ch === ' ') continue;
-          fill(packed >= 0 ? '#' + hex6(packed) : fg);
+          if (blank) continue;
+          fill(colorOf(packed));
+          if (bm) { drawBlock(x, y, bm); continue; }
           c.fillText(ch, L.pad + x * L.cw, yy);
         } else {
-          if (ch === ' ') { if (run) run += ' '; continue; }
+          if (blank) { if (run) run += ch; continue; }
+          if (bm) { if (run) flushRun(); fill(colorOf(packed)); drawBlock(x, y, bm); continue; }
           if (run && packed !== runCol) flushRun();
           if (!run) { runCol = packed; runX = x; }
           run += ch;
@@ -1441,9 +2051,9 @@
     paintAscii(cvs, L, scale, false);
 
     cvs.toBlob(function (blob) {
-      if (!blob) { flash(el.downloadPngBtn, 'PNG failed', 'Download .png'); return; }
+      if (!blob) { flash(el.downloadPngBtn, 'Failed', '.PNG'); return; }
       saveBlob(blob, 'image/png', baseName() + '-ascii.png');
-      flash(el.downloadPngBtn, 'Downloaded!', 'Download .png');
+      flash(el.downloadPngBtn, 'Saved!', '.PNG');
     }, 'image/png');
   }
 
@@ -1462,17 +2072,59 @@
     el.saturationOut.textContent = el.saturation.value + '%';
     var ev = parseInt(el.edge.value, 10);
     el.edgeOut.textContent = ev === 0 ? 'Off' : ev + '%';
-    el.edgeChars.disabled = ev === 0;
+    var eng = el.engine.value;
+    el.engineHint.textContent = ENGINE_INFO[eng].hint;
+    el.shapeBlocksWrap.hidden = eng !== 'shape';
+    el.charset.disabled = eng !== 'ascii';                 // the ramp only drives the standard engine
+    el.customRamp.disabled = eng !== 'ascii';
+    if (eng !== 'ascii') el.rampNote.textContent = 'Used by the Standard ASCII engine only.';
+    el.edgeChars.disabled = ev === 0 || eng !== 'ascii';
     el.saturation.disabled = el.colorMode.value === 'mono';
     var isMono = el.colorMode.value === 'mono';
     el.brushImage.disabled = isMono;                       // monochrome edits use black or white ink
     el.brushColor.disabled = isMono || el.brushImage.checked;
+    document.body.dataset.engine = eng;                    // shows the character set only for Standard ASCII
+    syncSwatches();
+    paintRanges();
   }
+
+  // Fills the left part of a slider track with the accent gradient (the track reads --p)
+  function paintRange(r) {
+    var min = parseFloat(r.min), max = parseFloat(r.max);
+    r.style.setProperty('--p', ((parseFloat(r.value) - min) / (max - min) * 100) + '%');
+  }
+  var rangeEls = [el.width, el.contrast, el.brightness, el.saturation, el.edge, el.fontSize, el.scrub];
+  function paintRanges() { rangeEls.forEach(paintRange); }
+
+  // The swatch buttons drive the hidden select elements, so every existing handler keeps working
+  var swatchGroups = [
+    { box: document.getElementById('colorSwatches'), select: el.colorMode },
+    { box: document.getElementById('engineSwatches'), select: el.engine }
+  ];
+  function syncSwatches() {
+    swatchGroups.forEach(function (g) {
+      g.box.querySelectorAll('.swatch').forEach(function (b) {
+        var on = b.dataset.value === g.select.value;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-checked', on ? 'true' : 'false');
+      });
+    });
+  }
+  swatchGroups.forEach(function (g) {
+    g.box.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('.swatch') : null;
+      if (!b || b.dataset.value === g.select.value) return;
+      g.select.value = b.dataset.value;
+      g.select.dispatchEvent(new Event('change'));
+    });
+  });
 
   ['width', 'contrast', 'brightness', 'saturation', 'edge'].forEach(function (id) {
     el[id].addEventListener('input', function () { syncReadouts(); schedule(); });
   });
   el.colorMode.addEventListener('change', function () { syncReadouts(); schedule(); });
+  el.engine.addEventListener('change', function () { syncReadouts(); schedule(); });
+  el.shapeBlocks.addEventListener('change', schedule);
   function syncCharset() {
     el.customWrap.hidden = el.charset.value !== 'custom';
     schedule();
@@ -1514,6 +2166,7 @@
     if (!media || media.kind !== 'video') return;
     var d = media.el.duration;
     if (!isFinite(d) || d <= 0) return;
+    paintRange(el.scrub);
     media.el.currentTime = (el.scrub.value / 1000) * d;   // 'seeked' redraws the frame when paused
     el.timeLabel.textContent = fmtTime(media.el.currentTime) + ' / ' + fmtTime(d);
   });
@@ -1542,18 +2195,26 @@
     return { left: r.left, top: r.top, cw: r.width / state.cols, lh: r.height / state.rows };
   }
 
-  // Sets the font size so the art spans the full width of the preview with no sideways scrolling.
-  // It measures the real glyph width and re-checks, because a scrollbar can appear or vanish.
+  // Sets the font size so the whole picture fits the stage (width and height), centered, with no
+  // scrolling. It measures the real cell size and re-checks a few times until the size settles.
+  function boxExtra(node) {
+    var cs = getComputedStyle(node);
+    return {
+      x: parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight) + parseFloat(cs.borderLeftWidth) + parseFloat(cs.borderRightWidth),
+      y: parseFloat(cs.paddingTop) + parseFloat(cs.paddingBottom) + parseFloat(cs.borderTopWidth) + parseFloat(cs.borderBottomWidth)
+    };
+  }
+
   function applyAutoFit() {
-    if (!el.autofit.checked || !state.cols) return;
-    var cs = getComputedStyle(el.out);
-    var padX = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
-    var size = parseFloat(cs.fontSize) || 8;
-    for (var i = 0; i < 4; i++) {
-      var avail = el.out.clientWidth - padX;
+    if (!el.autofit.checked || !state.cols || !state.rows) return;
+    var area = boxExtra(el.stageArea), fr = boxExtra(el.frame), st = boxExtra(el.stage), pr = boxExtra(el.out);
+    var availW = el.stageArea.clientWidth - area.x - fr.x - st.x - pr.x - 1;
+    var availH = el.stageArea.clientHeight - area.y - fr.y - st.y - pr.y - 1;
+    var size = parseFloat(getComputedStyle(el.out).fontSize) || 8;
+    for (var i = 0; i < 5; i++) {
       var m = cellMetrics();
-      if (avail <= 0 || !m) break;
-      var next = size * avail / (m.cw * state.cols);
+      if (availW <= 0 || availH <= 0 || !m) break;
+      var next = size * Math.min(availW / (m.cw * state.cols), availH / (m.lh * state.rows));
       next = Math.max(2, Math.min(48, Math.floor(next * 20) / 20));   // 0.05px steps, rounded down
       if (Math.abs(next - size) < 0.03) break;
       size = next;
@@ -1562,11 +2223,13 @@
     fitCols = state.cols;
     fitDirty = false;
     el.fontSize.value = size;      // the disabled slider just mirrors the fitted size
+    paintRange(el.fontSize);
   }
 
   el.fontSize.addEventListener('input', function () {
     manualSize = parseFloat(el.fontSize.value);
     el.out.style.fontSize = manualSize + 'px';
+    paintRange(el.fontSize);
   });
 
   el.autofit.addEventListener('change', function () {
@@ -1577,6 +2240,7 @@
     } else {
       el.fontSize.disabled = false;
       el.fontSize.value = manualSize;
+      paintRange(el.fontSize);
       el.out.style.fontSize = manualSize + 'px';
     }
   });
@@ -1587,8 +2251,90 @@
     fitQueued = true;
     requestAnimationFrame(function () { fitQueued = false; applyAutoFit(); });
   }
-  if (window.ResizeObserver) new ResizeObserver(queueFit).observe(el.stage);
-  window.addEventListener('resize', queueFit);
+  if (window.ResizeObserver) new ResizeObserver(queueFit).observe(el.stageArea);
+  window.addEventListener('resize', function () { cancelReveal(); queueFit(); });
+
+  /* ---------- Dot-matrix reveal ---------- */
+  // A canvas laid over the finished art hides it behind a grid of tiny dots (like the pins of a
+  // dot-matrix printer), then clears the cells in a staggered halftone sweep from top to bottom.
+  // The art underneath is already final, so Copy and every export work while it plays.
+  var BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  var reveal = null, revealRaf = 0, pendingReveal = false;
+  var REPLAY_LABEL = '\u21bb';
+
+  function requestReveal() { pendingReveal = true; }     // starts after the next frame is drawn
+
+  function cancelReveal() {
+    if (revealRaf) cancelAnimationFrame(revealRaf);
+    revealRaf = 0;
+    reveal = null;
+    pendingReveal = false;
+    el.revealCanvas.hidden = true;
+  }
+
+  function startReveal(force) {
+    cancelReveal();
+    if (!state.cols || !state.rows || state.live) return;
+    if (!force) {
+      if (!el.reveal.checked) return;
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    }
+    var m = cellMetrics();
+    if (!m) return;
+    var cols = state.cols, rows = state.rows;
+    var w = el.stage.clientWidth, h = el.stage.clientHeight, dpr = window.devicePixelRatio || 1;
+    var cv = el.revealCanvas;
+    cv.width = Math.max(1, Math.round(w * dpr));
+    cv.height = Math.max(1, Math.round(h * dpr));
+    var c = cv.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // Origin of the character grid inside the canvas (the canvas sits inside the stage border)
+    var sr = el.stage.getBoundingClientRect();
+    var ox = m.left - sr.left - el.stage.clientLeft, oy = m.top - sr.top - el.stage.clientTop;
+
+    c.fillStyle = state.inverted ? '#000000' : '#ffffff';
+    c.fillRect(0, 0, w, h);
+    var pin = Math.max(1, Math.round(Math.min(m.cw, m.lh) / 4));
+    c.fillStyle = state.inverted ? '#4a5180' : '#aeb4d6';
+    var thr = new Float32Array(cols * rows);
+    for (var y = 0; y < rows; y++) {
+      for (var x = 0; x < cols; x++) {
+        // Sweep position, a 4x4 ordered-dither offset for the halftone edge, and a 2-pass row interleave
+        thr[y * cols + x] = 0.68 * (rows > 1 ? y / (rows - 1) : 0) + 0.26 * BAYER4[(y & 3) * 4 + (x & 3)] / 16 + 0.04 * (y & 1);
+        var px = ox + (x + 0.5) * m.cw, py = oy + (y + 0.5) * m.lh;
+        if (px > -4 && py > -4 && px < w + 4 && py < h + 4) c.fillRect(Math.round(px - pin / 2), Math.round(py - pin / 2), pin, pin);
+      }
+    }
+    reveal = { t0: performance.now(), dur: 780, cols: cols, rows: rows, thr: thr, done: new Uint8Array(cols * rows),
+               ox: ox, oy: oy, cw: m.cw, lh: m.lh };
+    cv.hidden = false;
+    revealRaf = requestAnimationFrame(stepReveal);
+  }
+
+  function stepReveal(now) {
+    var r = reveal;
+    if (!r) return;
+    if (state.live || state.cols !== r.cols || state.rows !== r.rows) { cancelReveal(); return; }
+    var p = Math.min(1, (now - r.t0) / r.dur);
+    var c = el.revealCanvas.getContext('2d');
+    for (var y = 0; y < r.rows; y++) {
+      for (var x = 0; x < r.cols; x++) {
+        var k = y * r.cols + x;
+        if (!r.done[k] && r.thr[k] <= p) {
+          r.done[k] = 1;
+          c.clearRect(Math.floor(r.ox + x * r.cw) - 1, Math.floor(r.oy + y * r.lh) - 1, Math.ceil(r.cw) + 2, Math.ceil(r.lh) + 2);
+        }
+      }
+    }
+    if (p >= 1) { cancelReveal(); return; }
+    revealRaf = requestAnimationFrame(stepReveal);
+  }
+
+  el.replayBtn.addEventListener('click', function () {
+    if (state.live) { flash(el.replayBtn, 'Pause first', REPLAY_LABEL); return; }   // never on live video
+    startReveal(true);
+  });
 
   /* ---------- Brush and eraser ---------- */
   // The edit layer stores hand-drawn cells separately from the converted image, so changing
@@ -1687,7 +2433,10 @@
   });
 
   document.querySelectorAll('input[name="tool"]').forEach(function (r) {
-    r.addEventListener('change', function () { el.stage.dataset.tool = currentTool(); });
+    r.addEventListener('change', function () {
+      el.stage.dataset.tool = currentTool();
+      document.body.dataset.tool = currentTool();      // shows the brush options only while drawing
+    });
   });
 
   el.brushImage.addEventListener('change', syncReadouts);
@@ -1734,6 +2483,7 @@
   window.addEventListener('drop', function (e) { e.preventDefault(); });
 
   /* ---------- Start ---------- */
+  if (el.autofit.checked) { manualSize = parseFloat(el.fontSize.value); el.fontSize.disabled = true; }
   syncReadouts();
   el.customWrap.hidden = el.charset.value !== 'custom';
   measureCellRatio();
