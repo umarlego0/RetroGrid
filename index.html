@@ -286,16 +286,15 @@
   }
   .stage.inverted { background: #000000; }
   pre#out {
-    flex: 0 1 auto; min-height: 0; min-width: 0; margin: 0; padding: 12px; overflow: auto;
-    scrollbar-width: thin;
+    flex: 0 1 auto; min-height: 0; min-width: 0; max-width: 100%; max-height: 100%; margin: 0; padding: 12px;
+    overflow: hidden;
     font-family: "Courier New", Consolas, "Liberation Mono", "DejaVu Sans Mono", Menlo, "Noto Sans Mono", "Segoe UI Symbol", monospace;
     font-size: 8px; line-height: 0.9; letter-spacing: 0; white-space: pre; tab-size: 4;
     color: #000000; background: #ffffff;
+    user-select: none; -webkit-user-select: none; touch-action: none;
   }
   .stage.inverted pre#out { color: #ffffff; background: #000000; }
-  .stage[data-tool="brush"] pre#out, .stage[data-tool="eraser"] pre#out {
-    cursor: crosshair; user-select: none; -webkit-user-select: none; touch-action: none;
-  }
+  .stage[data-tool="brush"] pre#out, .stage[data-tool="eraser"] pre#out { cursor: crosshair; }
   canvas.reveal { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .spark {
     position: absolute; width: 6px; height: 6px; background: var(--c, #ffd36a); pointer-events: none;
@@ -311,12 +310,43 @@
     .ico { height: 22px; }
   }
   @media (max-width: 900px) {
-    html, body { height: auto; overflow: auto; }
+    html, body { height: auto; min-height: 100dvh; overflow-y: auto; overflow-x: hidden; }
     .shell { height: auto; display: block; }
-    .topbar { flex-wrap: wrap; }
-    .workspace { grid-template-columns: 1fr; }
+    .topbar { flex-wrap: wrap; row-gap: 8px; }
+    .brand { width: 100%; justify-content: center; }
+    .swatch-group { flex: 1 1 100%; display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+    .swatch-group .group-label { grid-column: 1 / -1; }
+    button.swatch { min-height: 44px; }
+    .subbar { flex-direction: column; align-items: flex-start; height: auto; gap: 6px; padding-bottom: 10px; }
+    .hintline { white-space: normal; }
+    .ascii-only, .shape-only { width: 100%; flex-wrap: wrap; }
+    .workspace { display: flex; flex-direction: column; padding-bottom: 16px; }
+    .main { order: -1; }
+    .main { display: flex; flex-direction: column; margin-bottom: 14px; }
+    /* Art frame first, then the export bar, then the edit-tools bar, so the live art
+       and how to save it are visible immediately without scrolling past the controls. */
+    #stageArea { order: -2; }
+    #barExport { order: -1; }
+    #barTools { order: 0; }
+    .stage-area { min-height: 46vh; padding: 6px; }
     .side { overflow: visible; }
-    .stage-area { min-height: 70vh; }
+    .card { padding: 12px 14px 13px; }
+    .pillbar { border-radius: 16px; width: 100%; justify-content: flex-start; }
+    .btn, .ptoggle span, .tool-seg span, select.dark, .mini-in, input[type=color].brush-only {
+      min-height: 44px;
+    }
+    .rocker, .rocker-row { min-height: 44px; }
+    .rng { height: 32px; }
+    .stats { flex-basis: 100%; margin-left: 0; text-align: left; }
+  }
+  @media (max-width: 600px) {
+    .title { font-size: 12px; }
+    .swatch-group { grid-template-columns: repeat(2, 1fr); }
+    .sw-label { font-size: 8.5px; }
+    .workspace { padding: 0 10px 14px; }
+    .stage-area { min-height: 40vh; }
+    .zoom input[type=range] { width: 56px; }
+    .bar-label { display: none; }
   }
   @media (prefers-reduced-motion: reduce) {
     * { transition: none !important; animation: none !important; }
@@ -444,6 +474,13 @@
           <label class="rocker"><input type="checkbox" id="dither"><span class="rk" aria-hidden="true"><i></i><i></i></span><span class="rk-text">Dithering<small>Floyd-Steinberg</small></span></label>
         </div>
         <div class="rocker-row">
+          <label class="rocker"><input type="checkbox" id="oledMode"><span class="rk" aria-hidden="true"><i></i><i></i></span><span class="rk-text">OLED mode<small>pure black cutoff</small></span></label>
+        </div>
+        <div class="slider" id="oledThresholdWrap" hidden style="margin:2px 0 7px">
+          <div class="row"><label for="oledThreshold">Black threshold</label><output class="badge" id="oledThresholdOut">18</output></div>
+          <input class="rng" type="range" id="oledThreshold" min="0" max="80" step="1" value="18">
+        </div>
+        <div class="rocker-row">
           <label class="rocker"><input type="checkbox" id="reveal" checked><span class="rk" aria-hidden="true"><i></i><i></i></span><span class="rk-text">Dot-matrix reveal<small>on new images</small></span></label>
           <button class="btn small" id="replayBtn" type="button" title="Replay the dot-matrix reveal" aria-label="Replay the dot-matrix reveal">&#8635;</button>
         </div>
@@ -539,6 +576,7 @@
     brightness: $('brightness'), brightnessOut: $('brightnessOut'),
     resetTone: $('resetTone'), charset: $('charset'), invert: $('invert'),
     customWrap: $('customWrap'), customRamp: $('customRamp'), rampNote: $('rampNote'), dither: $('dither'),
+    oledMode: $('oledMode'), oledThreshold: $('oledThreshold'), oledThresholdOut: $('oledThresholdOut'), oledThresholdWrap: $('oledThresholdWrap'),
     copyBtn: $('copyBtn'), downloadBtn: $('downloadBtn'), downloadHtmlBtn: $('downloadHtmlBtn'), downloadPngBtn: $('downloadPngBtn'),
     stats: $('stats'), fontSize: $('fontSize'), stage: $('stage'), out: $('out'), work: $('work'), host: $('mediaHost'),
     camBtn: $('camBtn'), captureBtn: $('captureBtn'), stopCamBtn: $('stopCamBtn'),
@@ -1091,6 +1129,7 @@
           i = y * gw + x;
           v = L[i];
           var on = inverted ? v >= 128 : v < 128;
+          if (o.oled && v < o.oledThr) on = false;   // below the black cutoff: this dot never lights
           bits[i] = on ? 1 : 0;
           if (o.dither) spread(L, 1, gw, gh, x, y, 0, v - (on === inverted ? 255 : 0));
         }
@@ -1177,7 +1216,24 @@
           if (isColor && cnt) fgc = snapPacked(mode, Math.round(ar / cnt), Math.round(ag / cnt), Math.round(ab / cnt));
 
         } else if (engine === 'half') {
-          if (!isColor) {
+          var liTop = (2 * y) * gw + x, liBot = (2 * y + 1) * gw + x;
+          if (o.oled) {
+            // Each pixel is judged on its own against the cutoff, independently of the other
+            var topOn = L[liTop] >= o.oledThr, botOn = L[liBot] >= o.oledThr;
+            if (!isColor) {
+              glyph = (topOn && botOn) ? '\u2588' : topOn ? '\u2580' : botOn ? '\u2584' : ' ';
+            } else if (!topOn && !botOn) {
+              glyph = ' ';                                                 // both dark: empty, no fill at all
+            } else if (topOn && !botOn) {
+              glyph = '\u2580'; fgc = pix[liTop];                         // top only: ink on top, page black below
+            } else if (!topOn && botOn) {
+              glyph = '\u2584'; fgc = pix[liBot];                         // bottom only: ink on bottom, page black above
+            } else {
+              var tpo = pix[liTop], bto = pix[liBot];
+              if (tpo === bto) { glyph = '\u2588'; fgc = tpo; }            // both lit, same color: one solid block
+              else { glyph = '\u2580'; fgc = tpo; bgc = bto; }             // both lit: top/bottom as usual
+            }
+          } else if (!isColor) {
             var up = bits[(2 * y) * gw + x], dn = bits[(2 * y + 1) * gw + x];
             glyph = (up && dn) ? '\u2588' : up ? '\u2580' : dn ? '\u2584' : ' ';
           } else {
@@ -1188,19 +1244,24 @@
 
         } else {
           var c4 = k * 4;
-          var t0 = Q[c4] / 255 * tscale, t1 = Q[c4 + 1] / 255 * tscale;
-          var t2 = Q[c4 + 2] / 255 * tscale, t3 = Q[c4 + 3] / 255 * tscale;
-          var best = 0, bestD = Infinity, vec = tbl.vec;
-          for (var s2 = 0; s2 < tbl.n; s2++) {
-            var e0 = t0 - vec[s2 * 4], e1 = t1 - vec[s2 * 4 + 1], e2 = t2 - vec[s2 * 4 + 2], e3 = t3 - vec[s2 * 4 + 3];
-            var dist = e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;     // squared Euclidean distance
-            if (dist < bestD) { bestD = dist; best = s2; }
-          }
-          glyph = tbl.chars[best];
-          if (o.dither) {
-            // Diffuse the cell's average tone error to the neighbors (Floyd-Steinberg)
-            var errAvg = ((t0 - vec[best * 4]) + (t1 - vec[best * 4 + 1]) + (t2 - vec[best * 4 + 2]) + (t3 - vec[best * 4 + 3])) / 4 / tscale * 255;
-            if (errAvg) for (var c2 = 0; c2 < 4; c2++) spread(Q, 4, cols, rows, x, y, c2, errAvg);
+          // Below the black cutoff on average: the whole cell is empty, no matching needed
+          if (o.oled && (Q[c4] + Q[c4 + 1] + Q[c4 + 2] + Q[c4 + 3]) / 4 < o.oledThr) {
+            glyph = ' ';
+          } else {
+            var t0 = Q[c4] / 255 * tscale, t1 = Q[c4 + 1] / 255 * tscale;
+            var t2 = Q[c4 + 2] / 255 * tscale, t3 = Q[c4 + 3] / 255 * tscale;
+            var best = 0, bestD = Infinity, vec = tbl.vec;
+            for (var s2 = 0; s2 < tbl.n; s2++) {
+              var e0 = t0 - vec[s2 * 4], e1 = t1 - vec[s2 * 4 + 1], e2 = t2 - vec[s2 * 4 + 2], e3 = t3 - vec[s2 * 4 + 3];
+              var dist = e0 * e0 + e1 * e1 + e2 * e2 + e3 * e3;     // squared Euclidean distance
+              if (dist < bestD) { bestD = dist; best = s2; }
+            }
+            glyph = tbl.chars[best];
+            if (o.dither) {
+              // Diffuse the cell's average tone error to the neighbors (Floyd-Steinberg)
+              var errAvg = ((t0 - vec[best * 4]) + (t1 - vec[best * 4 + 1]) + (t2 - vec[best * 4 + 2]) + (t3 - vec[best * 4 + 3])) / 4 / tscale * 255;
+              if (errAvg) for (var c2 = 0; c2 < 4; c2++) spread(Q, 4, cols, rows, x, y, c2, errAvg);
+            }
           }
           if (isColor && glyph !== ' ') {
             // Color from the quadrants that carry the ink
@@ -1237,7 +1298,9 @@
     var saturation = parseInt(el.saturation.value, 10) / 100;
     var edge = parseInt(el.edge.value, 10) / 100;           // 0 = off
     var edgeLines = edge > 0 && el.edgeChars.checked;
-    var inverted = el.invert.checked;
+    var oled = el.oledMode.checked;
+    var oledThr = parseInt(el.oledThreshold.value, 10);
+    var inverted = el.invert.checked || oled;   // OLED only ever looks right on a pure black page
     var dither = el.dither.checked;
     var mode = el.colorMode.value;
     var isColor = mode !== 'mono';
@@ -1266,7 +1329,7 @@
         cols: cols, rows: rows, mirror: mirror, mode: mode, inverted: inverted, dither: dither,
         contrast: contrast, brightness: brightness, saturation: saturation, edge: edge,
         blocks: el.shapeBlocks.checked, editCh: editCh, editCol: editCol,
-        inkPacked: inkPacked, inkTarget: inkTarget
+        inkPacked: inkPacked, inkTarget: inkTarget, oled: oled, oledThr: oledThr
       });
       commitFrame(sub.lines, sub.htmlLines, sub.colors, sub.bgColors, sub.rgbPacked,
                   cols, rows, inverted, mode, dither, edge, engine);
@@ -1304,6 +1367,7 @@
           if (inverted) t = 1 - t;        // light text on black: bright pixels get dense glyphs
           idx = Math.round(t * last);
           if (editCh && editCh[k] !== undefined) { line += editCh[k]; continue; }   // hand-drawn edit wins
+          if (oled && v < oledThr) { line += ' '; continue; }   // below the black cutoff: zero ink
           if (ed && ed[k]) { line += EDGE_CHARS[ed[k]]; continue; }   // line character on a strong edge
           if (dither) {
             q = idx / last;               // the tone this glyph stands for
@@ -1378,28 +1442,33 @@
             key = editCol[k] >= 0 ? editCol[k] : inkPacked;
           } else {
             var lv = lumB ? lumB[k] : 0.299 * rr + 0.587 * gg + 0.114 * bb;
-            t = lv / 255;
-            if (inverted) t = 1 - t;
-            idx = Math.round(t * last);
-            var edgeGlyph = ed ? ed[k] : 0;
-            if (lumB && !edgeGlyph) {
-              q = idx / last;
-              if (inverted) q = 1 - q;
-              spread(lumB, 1, cols, rows, x, y, 0, lv - q * 255);
-            }
-            glyph = edgeGlyph ? EDGE_CHARS[edgeGlyph] : ramp[idx];
-            escGlyph = edgeGlyph ? glyph : escRamp[idx];
-            isSpace = glyph === ' ';
+            if (oled && lv < oledThr) {
+              // Below the black cutoff: completely empty, no ink and no color at all
+              glyph = ' '; escGlyph = ' '; isSpace = true;
+            } else {
+              t = lv / 255;
+              if (inverted) t = 1 - t;
+              idx = Math.round(t * last);
+              var edgeGlyph = ed ? ed[k] : 0;
+              if (lumB && !edgeGlyph) {
+                q = idx / last;
+                if (inverted) q = 1 - q;
+                spread(lumB, 1, cols, rows, x, y, 0, lv - q * 255);
+              }
+              glyph = edgeGlyph ? EDGE_CHARS[edgeGlyph] : ramp[idx];
+              escGlyph = edgeGlyph ? glyph : escRamp[idx];
+              isSpace = glyph === ' ';
 
-            if (mode === 'full') {
-              key = pack(rr, gg, bb);
-            } else if (!isSpace || dither) {
-              key = nearest(mode, rr, gg, bb);
-              if (dither) {
-                // oldRGB - snappedPaletteRGB, spread to the neighbors (clamped to 0..255)
-                spread(rgb, 3, cols, rows, x, y, 0, rr - ((key >> 16) & 255));
-                spread(rgb, 3, cols, rows, x, y, 1, gg - ((key >> 8) & 255));
-                spread(rgb, 3, cols, rows, x, y, 2, bb - (key & 255));
+              if (mode === 'full') {
+                key = pack(rr, gg, bb);
+              } else if (!isSpace || dither) {
+                key = nearest(mode, rr, gg, bb);
+                if (dither) {
+                  // oldRGB - snappedPaletteRGB, spread to the neighbors (clamped to 0..255)
+                  spread(rgb, 3, cols, rows, x, y, 0, rr - ((key >> 16) & 255));
+                  spread(rgb, 3, cols, rows, x, y, 1, gg - ((key >> 8) & 255));
+                  spread(rgb, 3, cols, rows, x, y, 2, bb - (key & 255));
+                }
               }
             }
           }
@@ -2084,6 +2153,11 @@
     el.brushImage.disabled = isMono;                       // monochrome edits use black or white ink
     el.brushColor.disabled = isMono || el.brushImage.checked;
     document.body.dataset.engine = eng;                    // shows the character set only for Standard ASCII
+    el.oledThresholdWrap.hidden = !el.oledMode.checked;
+    el.oledThresholdOut.textContent = el.oledThreshold.value;
+    // OLED mode only ever looks right on a true black page, so it pairs Invert on and locks it there
+    if (el.oledMode.checked) { el.invert.checked = true; el.invert.disabled = true; }
+    else { el.invert.disabled = false; }
     syncSwatches();
     paintRanges();
   }
@@ -2093,7 +2167,7 @@
     var min = parseFloat(r.min), max = parseFloat(r.max);
     r.style.setProperty('--p', ((parseFloat(r.value) - min) / (max - min) * 100) + '%');
   }
-  var rangeEls = [el.width, el.contrast, el.brightness, el.saturation, el.edge, el.fontSize, el.scrub];
+  var rangeEls = [el.width, el.contrast, el.brightness, el.saturation, el.edge, el.oledThreshold, el.fontSize, el.scrub];
   function paintRanges() { rangeEls.forEach(paintRange); }
 
   // The swatch buttons drive the hidden select elements, so every existing handler keeps working
@@ -2132,6 +2206,8 @@
   el.charset.addEventListener('change', syncCharset);
   el.customRamp.addEventListener('input', schedule);
   el.dither.addEventListener('change', schedule);
+  el.oledMode.addEventListener('change', function () { syncReadouts(); schedule(); });
+  el.oledThreshold.addEventListener('input', function () { syncReadouts(); schedule(); });
   el.edgeChars.addEventListener('change', schedule);
   el.mirror.addEventListener('change', schedule);
 
